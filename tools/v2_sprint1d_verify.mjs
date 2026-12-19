@@ -314,7 +314,7 @@ const server = await createServer({
       });
     },
   }],
-  server: { port: 0, strictPort: false },
+  server: { host: '127.0.0.1', port: 0, strictPort: false },
   logLevel: 'error',
 });
 await server.listen();
