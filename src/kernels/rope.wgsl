@@ -13,6 +13,7 @@
 override L: u32 = 128u;
 override H: u32 = 6u;
 override D: u32 = 64u;
+override KVH: u32 = 0u; // 0 = MHA (H)
 
 @group(0) @binding(0) var<storage, read_write> qkv: array<{{F}}>;
 @group(0) @binding(1) var<storage, read> cossin: array<f32>;
@@ -24,17 +25,20 @@ fn main(
 ) {
   let i = wid.x;
   let il = i - (i / L) * L;
-  let h = wid.y / 2u;
-  let seg = wid.y % 2u; // 0 = q, 1 = k (v keeps absolute position, no RoPE)
-  let hd = H * D;
-  let base = i * 3u * hd + (seg * H + h) * D;
+  let kvh = select(KVH, H, KVH == 0u);
+  let isK = wid.y >= H;
+  let h = select(wid.y, wid.y - H, isK);
+  let rowD = (H + 2u * kvh) * D;
+  let base = i * rowD + select(h, H + h, isK) * D;
   let half = D / 2u;
   let d = lid.x;
   if (d >= half) { return; }
-  let a = f32(qkv[base + d]);
-  let b = f32(qkv[base + d + half]);
-  let c = cossin[il * 2u * D + d];
-  let s = cossin[il * 2u * D + D + d];
-  qkv[base + d] = {{F}}(a * c - b * s);
-  qkv[base + d + half] = {{F}}(b * c + a * s);
+  for (var di = d; di < half; di += 32u) {
+    let a = f32(qkv[base + di]);
+    let b = f32(qkv[base + di + half]);
+    let c = cossin[il * 2u * D + di];
+    let s = cossin[il * 2u * D + D + di];
+    qkv[base + di] = {{F}}(a * c - b * s);
+    qkv[base + di + half] = {{F}}(b * c + a * s);
+  }
 }

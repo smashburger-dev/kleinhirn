@@ -3,6 +3,7 @@
 // rows of its sequence. Rows of sequence b are b*L .. b*L + L - 1.
 // MODE 0: out[b, d] = sum_i mask * x / max(sum_i mask, 1e-9)   (mean)
 // MODE 1: out[b, d] = max over i with mask > 0.5 of x           (max)
+// MODE 2: out[b, d] = x at last i with mask > 0.5 (0 if none)   (last)
 // The 1e-9 floor is the clamp of sentence-transformers. MODE 1 starts at the
 // first valid row (a found flag, no sentinel), so every finite value is a
 // valid maximum; a sequence without a valid row gives 0.
@@ -36,6 +37,16 @@ fn main(
       }
     }
     out[b * N + d] = {{F}}(acc / max(cnt, 1e-9));
+  } else if (MODE == 2u) {
+    var lastIdx = 0u;
+    var found = false;
+    for (var i = 0u; i < L; i += 1u) {
+      if (mask[rbase + i] > 0.5) {
+        lastIdx = i;
+        found = true;
+      }
+    }
+    out[b * N + d] = select({{F}}(0.0), x[(rbase + lastIdx) * N + d], found);
   } else {
     var best = 0.0;
     var found = false;

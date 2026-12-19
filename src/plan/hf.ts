@@ -8,13 +8,14 @@
 import type { Act, ClassifyProblem, HeadSpec, HeadStep, ModelSpec } from './spec.ts';
 
 export type Task =
-  | 'sequence-classification' | 'nli' | 'reranking' | 'token-classification' | 'embeddings';
+  | 'sequence-classification' | 'nli' | 'reranking' | 'token-classification' | 'embeddings' | 'decision';
 
 // `sentenceTransformers` mirrors the field of data/k28/models.json: the
 // module list, the parsed 1_Pooling/config.json, the Normalize flag and the
 // Dense module configs (false when there are none).
 export interface HfExtras {
   task: Task;
+  decisionCandidates?: number;
   // The single template of tokenizer.json in order: the id of a special token, null for the text.
   // RoBERTa and XLM-R need it for the position offset (templateOfTokenizer builds it).
   template?: Array<number | null>;
@@ -104,6 +105,7 @@ function problemOf(config: Record<string, unknown>, classes: number): { problem?
 
 const FAMILIES = [
   'bert', 'electra', 'roberta', 'xlm-roberta', 'distilbert', 'deberta-v2', 'modernbert',
+  'neobert', 'eurobert', 'qwen3',
 ] as const;
 type HfFamily = (typeof FAMILIES)[number];
 
@@ -185,6 +187,9 @@ export function specFromHfConfig(
   }
   if (modelType === 'deberta-v2') return specFromDeberta(config, extras);
   if (modelType === 'modernbert') return specFromModernbert(config, extras);
+  if (modelType === 'neobert') return specFromNeobert(config, extras);
+  if (modelType === 'eurobert') return specFromEurobert(config, extras);
+  if (modelType === 'qwen3') return specFromQwen3(config, extras);
   // The bidirectional kernels cannot run a decoder or cross-attention.
   if (config.is_decoder === true && modelType !== 'distilbert') fail('is_decoder', 'true: causal attention is not planned');
   if (config.add_cross_attention === true && modelType !== 'distilbert') fail('add_cross_attention', 'true: cross-attention is not planned');
@@ -455,6 +460,124 @@ function specFromModernbert(
   const pooling = (config.classifier_pooling ?? 'cls') as string;
   if (pooling !== 'cls' && pooling !== 'mean') fail('classifier_pooling', `'${pooling}', expected cls or mean`);
   return { spec, head: { type: 'classify', pool: pooling === 'cls' ? 'first' : 'mean', steps, classes, ...problemOf(config, classes) }, task };
+}
+
+// NeoBERT (2025/2026): pre-norm RMSNorm, RoPE, SwiGLU, bidirectional attention.
+function specFromNeobert(
+  config: Record<string, unknown>, extras: HfExtras,
+): { spec: ModelSpec; head: HeadSpec; task: Task } {
+  const hidden = num(config, 'hidden_size');
+  const layers = num(config, 'num_hidden_layers');
+  const heads = num(config, 'num_attention_heads');
+  if (hidden % heads !== 0) fail('num_attention_heads', `${heads} does not divide hidden_size ${hidden}`);
+  const headDim = hidden / heads;
+  if (headDim > 128) fail('hidden_size / num_attention_heads', `head dimension ${headDim} exceeds 128`);
+  if (headDim % 2 !== 0) fail('hidden_size / num_attention_heads', `head dimension ${headDim} is odd, RoPE rotates pairs`);
+  const eps = num(config, 'norm_eps', 1e-6);
+  const norm = { eps, bias: false, kind: 'rmsnorm' as const };
+  const theta = num(config, 'rope_theta', 10_000);
+  const intermediate = num(config, 'intermediate_size', config.ffn_dim as number | undefined);
+
+  const spec: ModelSpec = {
+    family: 'neobert', hidden, layers, heads, headDim,
+    intermediate, vocab: num(config, 'vocab_size'), embeddingSize: hidden,
+    embed: {
+      positions: 'none', positionOffset: 0, maxPositions: num(config, 'max_position_embeddings', 4096),
+      typeVocab: 0, norm, maskMultiply: false, project: false, skipNorm: true,
+    },
+    attention: {
+      kind: 'standard', bias: false, causal: false, scale: headDim ** -0.5,
+      rope: { thetaGlobal: theta, thetaLocal: theta },
+    },
+    block: { order: 'pre', firstNormIdentity: false, finalNorm: true, norm },
+    ffn: { kind: 'swiglu', act: 'silu', bias: false },
+  };
+  return { spec, head: modernPreNormHead(config, extras, hidden, 'neobert'), task: extras.task };
+}
+
+// EuroBERT (2025/2026): Llama-style pre-norm RMSNorm, RoPE, SwiGLU, bidirectional attention.
+function specFromEurobert(
+  config: Record<string, unknown>, extras: HfExtras,
+): { spec: ModelSpec; head: HeadSpec; task: Task } {
+  const hidden = num(config, 'hidden_size');
+  const layers = num(config, 'num_hidden_layers');
+  const heads = num(config, 'num_attention_heads');
+  const kvHeads = num(config, 'num_key_value_heads', heads);
+  if (hidden % heads !== 0) fail('num_attention_heads', `${heads} does not divide hidden_size ${hidden}`);
+  if (heads % kvHeads !== 0) fail('num_key_value_heads', `${kvHeads} does not divide num_attention_heads ${heads}`);
+  const headDim = num(config, 'head_dim', hidden / heads);
+  if (headDim > 128) fail('head_dim', `head dimension ${headDim} exceeds 128`);
+  if (headDim % 2 !== 0) fail('head_dim', `head dimension ${headDim} is odd, RoPE rotates pairs`);
+  const eps = num(config, 'rms_norm_eps', 1e-5);
+  const norm = { eps, bias: false, kind: 'rmsnorm' as const };
+  const theta = num(config, 'rope_theta', 250_000);
+
+  const spec: ModelSpec = {
+    family: 'eurobert', hidden, layers, heads, headDim,
+    intermediate: num(config, 'intermediate_size'), vocab: num(config, 'vocab_size'), embeddingSize: hidden,
+    embed: {
+      positions: 'none', positionOffset: 0, maxPositions: num(config, 'max_position_embeddings', 8192),
+      typeVocab: 0, norm, maskMultiply: false, project: false, skipNorm: true,
+    },
+    attention: {
+      kind: 'standard', bias: bool(config, 'attention_bias', false),
+      ...(kvHeads !== heads ? { kvHeads } : {}), causal: false, scale: headDim ** -0.5,
+      rope: { thetaGlobal: theta, thetaLocal: theta },
+    },
+    block: { order: 'pre', firstNormIdentity: false, finalNorm: true, norm },
+    ffn: { kind: 'swiglu', act: 'silu', bias: bool(config, 'mlp_bias', false) },
+  };
+  return { spec, head: modernPreNormHead(config, extras, hidden, 'eurobert'), task: extras.task };
+}
+
+// Qwen3 (2025/2026) prefill-only decision/embedding mode: pre-norm RMSNorm, RoPE, GQA, causal,
+// per-head QK-Norm, SwiGLU, explicit head_dim (e.g. Qwen3-0.6B: H=1024, 16Q/8KV, D=128).
+function specFromQwen3(
+  config: Record<string, unknown>, extras: HfExtras,
+): { spec: ModelSpec; head: HeadSpec; task: Task } {
+  const hidden = num(config, 'hidden_size');
+  const layers = num(config, 'num_hidden_layers');
+  const heads = num(config, 'num_attention_heads');
+  const kvHeads = num(config, 'num_key_value_heads', heads);
+  if (heads % kvHeads !== 0) fail('num_key_value_heads', `${kvHeads} does not divide num_attention_heads ${heads}`);
+  const headDim = num(config, 'head_dim', hidden / heads);
+  if (headDim > 128) fail('head_dim', `head dimension ${headDim} exceeds 128`);
+  if (headDim % 2 !== 0) fail('head_dim', `head dimension ${headDim} is odd, RoPE rotates pairs`);
+  const eps = num(config, 'rms_norm_eps', 1e-6);
+  const norm = { eps, bias: false, kind: 'rmsnorm' as const };
+  const theta = num(config, 'rope_theta', 1_000_000);
+
+  const spec: ModelSpec = {
+    family: 'qwen3', hidden, layers, heads, headDim,
+    intermediate: num(config, 'intermediate_size'), vocab: num(config, 'vocab_size'), embeddingSize: hidden,
+    embed: {
+      positions: 'none', positionOffset: 0, maxPositions: num(config, 'max_position_embeddings', 40_960),
+      typeVocab: 0, norm, maskMultiply: false, project: false, skipNorm: true,
+    },
+    attention: {
+      kind: 'standard', bias: bool(config, 'attention_bias', false),
+      kvHeads, causal: true, qkNorm: true, scale: headDim ** -0.5,
+      rope: { thetaGlobal: theta, thetaLocal: theta },
+    },
+    block: { order: 'pre', firstNormIdentity: false, finalNorm: true, norm },
+    ffn: { kind: 'swiglu', act: 'silu', bias: false },
+  };
+  return { spec, head: modernPreNormHead(config, extras, hidden, 'qwen3'), task: extras.task };
+}
+
+function modernPreNormHead(
+  config: Record<string, unknown>, extras: HfExtras, hidden: number, family: 'neobert' | 'eurobert' | 'qwen3',
+): HeadSpec {
+  const { task } = extras;
+  if (task === 'decision') {
+    return { type: 'decision', pool: family === 'qwen3' ? 'last' : 'first', candidates: extras.decisionCandidates ?? 2 };
+  }
+  if (task === 'embeddings') return embedHead(extras, hidden);
+  const classes = classCount(config, task);
+  const step: HeadStep = { op: 'dense', name: 'head.classifier', in: hidden, out: classes, act: 'none', bias: true };
+  if (task === 'token-classification') return { type: 'token', steps: [step], classes };
+  const pooling = (config.classifier_pooling ?? (family === 'qwen3' ? 'last' : 'cls')) as string;
+  return { type: 'classify', pool: pooling === 'mean' ? 'mean' : 'first', steps: [step], classes, ...problemOf(config, classes) };
 }
 
 // Longest token sequence the model takes: the position rows after the offset,

@@ -9,6 +9,7 @@ override L: u32 = 128u;
 override H: u32 = 12u;
 override D: u32 = 64u;
 override ROWS: u32 = 128u;   // B * L
+override KVH: u32 = 0u;      // 0 = MHA (H)
 
 @group(0) @binding(0) var<storage, read> probs: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> qkv: array<vec4<{{F}}>>;
@@ -35,7 +36,9 @@ fn main(
   let tileRow = lid.y * 4u;
   let L4 = L / 4u;
   let D4 = D / 4u;
-  let row4 = 3u * H * D4;
+  let kvh = select(KVH, H, KVH == 0u);
+  let kh = h / (H / kvh);
+  let row4 = (H + 2u * kvh) * D4;
   var acc: array<vec4<f32>, 4>;
   // 32 keys outside the valid keys of the sequence add exactly zero (P is 0 there): skip them.
   if (tid == 0u) {
@@ -52,7 +55,7 @@ fn main(
       let r = row0 + run / 8u;
       sa[run] = select(vec4<f32>(0.0), probs[(r * H + h) * L4 + t4 + run % 8u], r < ROWS);
       let key = kbase + t4 * 4u + run / 8u;
-      sb[run] = select(vec4<{{F}}>(0.0), qkv[key * row4 + (2u * H + h) * D4 + dt * 8u + run % 8u],
+      sb[run] = select(vec4<{{F}}>(0.0), qkv[key * row4 + (H + kvh + kh) * D4 + dt * 8u + run % 8u],
         mask[key] > 0.5);
     }
     workgroupBarrier();

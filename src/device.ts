@@ -1,11 +1,44 @@
 // WebGPU device acquisition: adapter selection, feature detection
-// (shader-f16, subgroups), required limits. No runtime dependencies.
+// (shader-f16, subgroups, subgroup-matrix), required limits. No runtime dependencies.
+
+export interface SubgroupMatrixConfig {
+  componentType: string;
+  resultComponentType: string;
+  M: number;
+  N: number;
+  K: number;
+}
+
+/**
+ * Selects the best supported subgroup matrix configuration for 32x64 tiled matmul.
+ * Priority:
+ *  1) f16 x f16 -> f32 (NVIDIA/AMD/Intel tensor/matrix cores with exact f32 accumulation)
+ *  2) f32 x f32 -> f32 (Apple Silicon M1-M6 exact f32 accumulation)
+ *  3) f16 x f16 -> f16 (only when allowF16Result is explicitly enabled)
+ */
+export function selectSubgroupMatrixConfig(
+  configs: readonly SubgroupMatrixConfig[] | undefined,
+  allowF16Result = false,
+): SubgroupMatrixConfig | null {
+  if (!configs || configs.length === 0) return null;
+  const okDim = (d: number) => d === 8 || d === 16;
+  const valid = configs.filter((c) => okDim(c.M) && okDim(c.N) && okDim(c.K) && 32 % c.M === 0 && 64 % c.N === 0);
+  const pick = (comp: string, res: string): SubgroupMatrixConfig | null => {
+    const matches = valid.filter((c) => c.componentType === comp && c.resultComponentType === res);
+    if (matches.length === 0) return null;
+    return matches.reduce((best, cur) => (cur.M * cur.N * cur.K > best.M * best.N * best.K ? cur : best));
+  };
+  return pick('f16', 'f32') ?? pick('f32', 'f32') ?? (allowF16Result ? pick('f16', 'f16') : null);
+}
 
 export interface KhDevice {
   adapter: GPUAdapter;
   device: GPUDevice;
   hasF16: boolean;
+  hasSubgroups: boolean;
   hasTimestamps: boolean;
+  subgroupMatrix: SubgroupMatrixConfig | null;
+  subgroupMatrixFeature: string | null;
   limitsMode: 'minimum' | 'default';
   adapterInfo: Record<string, string>;
   // The first error the device reported outside a scoped call (uncaptured
@@ -39,12 +72,29 @@ export async function getDevice(
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('WebGPU unavailable: no adapter');
   const hasF16 = adapter.features.has('shader-f16');
+  const sgInfo = adapter.info as {
+    subgroupMinSize?: number;
+    subgroupMaxSize?: number;
+    subgroupMatrixConfigs?: SubgroupMatrixConfig[];
+  } | undefined;
+  const canSubgroups = adapter.features.has('subgroups')
+    && sgInfo?.subgroupMinSize === 32 && sgInfo?.subgroupMaxSize === 32;
+  const smFeature = adapter.features.has('subgroup-matrix' as GPUFeatureName)
+    ? 'subgroup-matrix'
+    : adapter.features.has('chromium-experimental-subgroup-matrix' as GPUFeatureName)
+      ? 'chromium-experimental-subgroup-matrix'
+      : null;
+  const smConfig = canSubgroups && smFeature
+    ? selectSubgroupMatrixConfig(sgInfo?.subgroupMatrixConfigs)
+    : null;
   // timestamp-query is optional: present only with developer/unsafe WebGPU
   // flags. Requested when the adapter exposes it; profiling degrades to null
   // otherwise (docs/PLAN.md K5, "where available").
   const hasTs = adapter.features.has('timestamp-query');
   const requiredFeatures: GPUFeatureName[] = [];
   if (preferF16 && hasF16) requiredFeatures.push('shader-f16');
+  if (canSubgroups) requiredFeatures.push('subgroups' as GPUFeatureName);
+  if (smFeature && smConfig) requiredFeatures.push(smFeature as GPUFeatureName);
   if (hasTs) requiredFeatures.push('timestamp-query');
   const device = await adapter.requestDevice({
     requiredFeatures,
@@ -55,7 +105,10 @@ export async function getDevice(
     adapter,
     device,
     hasF16: requiredFeatures.includes('shader-f16'),
+    hasSubgroups: requiredFeatures.includes('subgroups' as GPUFeatureName),
     hasTimestamps: requiredFeatures.includes('timestamp-query'),
+    subgroupMatrix: smFeature && smConfig ? smConfig : null,
+    subgroupMatrixFeature: smFeature && smConfig ? smFeature : null,
     limitsMode: minLimits ? 'minimum' : 'default',
     adapterInfo: {
       vendor: info.vendor ?? '',

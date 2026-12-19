@@ -1,9 +1,11 @@
+/// <reference lib="esnext.float16" />
 // Host side of the WASM executor (R2, docs/R2_WORKORDER.md Festlegungen 1, 3 to 5). One
 // WebAssembly.Memory holds the weight arena and, per plan, the plan buffers at fixed addresses
 // and the command stream src/wasm/plan.ts runs. A plan is translated once; a call writes the
 // inputs, runs the stream with one export call and reads the output. f32 plans only. Pure: no
 // Worker, no fetch, so the worker (src/wasm-plan-worker.ts) and the Node parity run share it.
 
+import { assertArenaValid, compileArena, planPinned } from './arena.ts';
 import type { Op, Plan } from './ir.ts';
 import type { RunInput } from './executor.ts';
 
@@ -20,10 +22,10 @@ const PAGE = 65536;
 const CODE = {
   gemmP: 1, gemmNT: 2, layernorm: 3, embln: 4, add: 5, gather: 6, pool: 7, geglu: 8, rope: 9,
   im2col: 10, attscore: 11, attsoftmax: 12, attpv: 13, attrel: 14, attsoftrel: 15, attstd: 16,
-  attrelf: 17, masklogits: 18,
+  attrelf: 17, masklogits: 18, gemmPQ: 19, rmsnorm: 20, gemmPQ4: 21, qknorm: 22,
 } as const;
 
-const MATMUL = new Set(['matmul', 'mmtile', 'mmtile8', 'mmtile16']);
+const MATMUL = new Set(['matmul', 'mmtile', 'mmtile8', 'mmtile16', 'mmvec']);
 
 // Matmul weights with at least 16 output columns are stored in panels of 16 columns
 // ([ceil(N / 16)][K][16]) so the 4 x 16 tile reads one contiguous 64-byte row per k; narrower ones
@@ -41,6 +43,8 @@ export function panelWeights(plans: Plan[]): Set<string> {
       for (const op of seg.ops) {
         op.bind.forEach((id, i) => {
           if (!id.startsWith('w:')) return;
+          // R5/v2: a q8 or q4 op's binding 4 is its scales/meta entry, read at load, not a matmul weight
+          if ((op.q8 || op.q4) && i === 4) return;
           const name = id.slice(2);
           set(name, MATMUL.has(op.kernel) && i === 1 ? (op.constants.N >= 16 ? 'kn' : 'nk') : 'plain');
         });
@@ -63,8 +67,11 @@ export function fuseAttention(ops: Op[]): Op[] {
     if (o.kernel === 'attscore' && k(i + 1) === 'attsoftmax' && k(i + 2) === 'attpv'
       && ops[i + 1].bind[1] === o.bind[2] && ops[i + 2].bind[0] === o.bind[2]) {
       const c = o.constants;
+      const kvh = c.KVH ?? c.H;
+      const causal = ops[i + 1].constants.CAUSAL ?? 0;
       out.push({ name: `${o.name}+fused`, kernel: 'mbattention',
-        constants: { L: c.L, H: c.H, D: c.D, SCALE: c.SCALE, WINDOW: ops[i + 1].constants.WINDOW },
+        constants: { L: c.L, H: c.H, D: c.D, SCALE: c.SCALE, WINDOW: ops[i + 1].constants.WINDOW,
+          ...(kvh !== c.H ? { KVH: kvh } : {}), ...(causal ? { CAUSAL: causal } : {}) },
         bind: [o.bind[0], ops[i + 1].bind[0], ops[i + 2].bind[4]], dispatch: o.dispatch });
       i += 2;
     } else if (o.kernel === 'attrel' && o.constants.PART === 0 && k(i + 1) === 'attrel' && ops[i + 1].constants.PART === 1
@@ -152,6 +159,8 @@ export class WasmPlanRuntime {
   private top: number;
   private addr = new Map<string, number>();
   private panels = new Set<string>();
+  private int8Names = new Set<string>();
+  private q4Names = new Set<string>();
   weightBytes = 0;
   planBytes = 0;
   // threads (R8): control block address, thread count, helper workers
@@ -224,6 +233,16 @@ export class WasmPlanRuntime {
     return p;
   }
 
+  // The arena only grows, except back to a mark: release(mark) frees everything allocated after
+  // mark() (the temporary plans of the positions at load, src/wasm-plan-host.ts).
+  mark(): number {
+    return this.top;
+  }
+
+  release(mark: number): void {
+    this.top = mark;
+  }
+
   f32(p: number, n: number): Float32Array {
     return new Float32Array(this.ex.memory.buffer, p, n);
   }
@@ -254,10 +273,10 @@ export class WasmPlanRuntime {
     this.weightBytes += align(bytes + PAD);
   }
 
-  plan(plan: Plan): WasmPlan {
+  plan(plan: Plan, arena = true): WasmPlan {
     if (plan.f16) throw new Error('the WASM executor runs f32 plans');
     const start = this.top;
-    const p = new WasmPlan(this, plan);
+    const p = new WasmPlan(this, plan, arena);
     this.planBytes += this.top - start;
     return p;
   }
@@ -270,17 +289,107 @@ export class WasmPlanRuntime {
   paneled(id: string): boolean {
     return this.panels.has(id);
   }
+
+  // R5 W2: an int8 weight [N, K] in panels [ceil(N / 16)][K][16] (columns past N zero), its f32
+  // scales in panels [ceil(N / 16)][G][16] under `<name>.scales` (G = ceil(K / 32), exact from f16).
+  addQ8(name: string, shape: number[], q: Int8Array, s: Float32Array): void {
+    if (this.addr.has(`w:${name}`)) throw new Error(`weight ${name} loaded twice`);
+    if (shape.length !== 2) throw new Error(`weight ${name}: shape ${shape} is no matrix`);
+    const [N, K] = shape;
+    const G = Math.ceil(K / 32);
+    const P = Math.ceil(N / NR);
+    if (q.length !== N * K || s.length !== N * G) throw new Error(`weight ${name}: q8 sizes do not match [${N}, ${K}]`);
+    const qp = this.alloc(P * K * NR);
+    const sp = this.alloc(4 * P * G * NR);
+    const qd = new Int8Array(this.ex.memory.buffer, qp, P * K * NR).fill(0);
+    const sd = this.f32(sp, P * G * NR).fill(0);
+    for (let n = 0; n < N; n += 1) {
+      const pb = Math.floor(n / NR) * K * NR + (n % NR);
+      for (let k = 0; k < K; k += 1) qd[pb + k * NR] = q[n * K + k];
+      const sb = Math.floor(n / NR) * G * NR + (n % NR);
+      for (let g = 0; g < G; g += 1) sd[sb + g * NR] = s[n * G + g];
+    }
+    this.addr.set(`w:${name}`, qp);
+    this.addr.set(`w:${name}.scales`, sp);
+    this.panels.add(`w:${name}`);
+    this.int8Names.add(`w:${name}`);
+    this.weightBytes += align(P * K * NR + PAD) + align(4 * P * G * NR + PAD);
+  }
+
+  // true: the weight is int8 (addQ8); its matmul runs GEMM_PQ
+  int8(id: string): boolean {
+    return this.int8Names.has(id);
+  }
+
+  // Engine v2: a q4-g32 weight [N, K] packed into panels [ceil(N / 16)][K][8] bytes (byte c holds
+  // col 2c in low nibble and col 2c+1 in high nibble), and meta f32 [ceil(N / 16)][G][32] where
+  // each group stores [scale0..15, min0..15].
+  addQ4(name: string, shape: number[], packed: Uint32Array, meta: Uint32Array): void {
+    if (this.addr.has(`w:${name}`)) throw new Error(`weight ${name} loaded twice`);
+    if (shape.length !== 2) throw new Error(`weight ${name}: shape ${shape} is no matrix`);
+    const [N, K] = shape;
+    const G = Math.ceil(K / 32);
+    const W = G * 4;
+    const P = Math.ceil(N / NR);
+    if (packed.length !== N * W || meta.length !== N * G) {
+      throw new Error(`weight ${name}: q4 sizes do not match [${N}, ${K}]`);
+    }
+    const qp = this.alloc(P * K * 8);
+    const sp = this.alloc(4 * P * G * 32);
+    const qd = new Uint8Array(this.ex.memory.buffer, qp, P * K * 8).fill(0);
+    const sd = this.f32(sp, P * G * 32).fill(0);
+    const f16 = new Float16Array(1);
+    const f16Bits = new Uint16Array(f16.buffer);
+    for (let n = 0; n < N; n += 1) {
+      const p = Math.floor(n / NR);
+      const col = n % NR;
+      const byteOff = col >> 1;
+      const shift = (col & 1) * 4;
+      const rowBase = n * W;
+      for (let k = 0; k < K; k += 1) {
+        const nib = (packed[rowBase + (k >> 3)] >>> ((k & 7) * 4)) & 15;
+        const dst = p * K * 8 + k * 8 + byteOff;
+        qd[dst] |= nib << shift;
+      }
+      for (let g = 0; g < G; g += 1) {
+        const m = meta[n * G + g];
+        f16Bits[0] = m & 0xffff;
+        const scale = f16[0];
+        f16Bits[0] = (m >>> 16) & 0xffff;
+        const min = f16[0];
+        const sb = p * G * 32 + g * 32 + col;
+        sd[sb] = scale;
+        sd[sb + 16] = min;
+      }
+    }
+    this.addr.set(`w:${name}`, qp);
+    this.addr.set(`w:${name}.scales`, sp);
+    this.panels.add(`w:${name}`);
+    this.q4Names.add(`w:${name}`);
+    this.weightBytes += align(P * K * 8 + PAD) + align(4 * P * G * 32 + PAD);
+  }
+
+  // true: the weight is q4-g32 (addQ4); its matmul runs GEMM_PQ4
+  q4(id: string): boolean {
+    return this.q4Names.has(id);
+  }
 }
 
 export class WasmPlan {
   readonly length: number;
   readonly batch: number;
   readonly markers: number;
+  readonly arenaStats: {
+    logicalBytes: number;
+    physicalBytes: number;
+    logicalBuffers: number;
+    physicalBuffers: number;
+  };
   private bufs = new Map<string, { p: number; bytes: number }>();
   private stream: number;
   private opList: Op[];
 
-  constructor(private rt: WasmPlanRuntime, private plan: Plan) {
+  constructor(private rt: WasmPlanRuntime, private plan: Plan, useArena = true) {
     this.length = plan.length;
     this.batch = plan.batch;
     this.markers = plan.markers;
@@ -289,24 +398,58 @@ export class WasmPlan {
     const used = new Set<string>([...ops.flatMap((o) => o.bind), plan.output.buffer,
       ...Object.values(plan.inputs).filter((v): v is string => typeof v === 'string'),
       ...(plan.rowSelect ? [plan.rowSelect.table, plan.rowSelect.dst] : [])]);
-    for (const d of plan.buffers) {
-      if (!used.has(d.id)) continue;
-      const p = rt.alloc(d.bytes);
-      this.bufs.set(d.id, { p, bytes: d.bytes });
-      if (d.init) {
-        new Uint8Array(rt.ex.memory.buffer, p, d.bytes)
-          .set(new Uint8Array(d.init.buffer, d.init.byteOffset, d.init.byteLength));
+    const usedDecls = plan.buffers.filter((d) => used.has(d.id));
+    if (useArena) {
+      const a = compileArena(ops, usedDecls, planPinned(plan));
+      assertArenaValid(ops, a);
+      const declBytes = new Map(usedDecls.map((d) => [d.id, d.bytes]));
+      for (const slot of a.slots) {
+        const p = rt.alloc(slot.bytes);
+        for (const member of slot.members) {
+          this.bufs.set(member, { p, bytes: declBytes.get(member)! });
+        }
       }
+      for (const d of usedDecls) {
+        if (d.init) {
+          new Uint8Array(rt.ex.memory.buffer, this.bufs.get(d.id)!.p, d.bytes)
+            .set(new Uint8Array(d.init.buffer, d.init.byteOffset, d.init.byteLength));
+        }
+      }
+      this.arenaStats = {
+        logicalBytes: a.logicalBytes,
+        physicalBytes: a.physicalBytes,
+        logicalBuffers: usedDecls.length,
+        physicalBuffers: a.slots.length,
+      };
+    } else {
+      let total = 0;
+      for (const d of usedDecls) {
+        const p = rt.alloc(d.bytes);
+        this.bufs.set(d.id, { p, bytes: d.bytes });
+        if (d.init) {
+          new Uint8Array(rt.ex.memory.buffer, p, d.bytes)
+            .set(new Uint8Array(d.init.buffer, d.init.byteOffset, d.init.byteLength));
+        }
+        total += d.bytes;
+      }
+      this.arenaStats = {
+        logicalBytes: total,
+        physicalBytes: total,
+        logicalBuffers: usedDecls.length,
+        physicalBuffers: usedDecls.length,
+      };
     }
     this.opList = ops;
     const L = plan.length;
     // fused attention: the score block (and c2p, p2c) plus panels of keys or position rows (hc11)
     const scratch = Math.max(0, ...ops.map((o) => (o.kernel === 'attention' ? 5 * L * L + (2 * L + 16) * o.constants.D
-      : o.kernel === 'mbattention' || o.kernel === 'mbflash' ? L * L + (L + 16) * o.constants.D : 0)));
+      : o.kernel === 'mbattention' || o.kernel === 'mbflash' || o.kernel === 'flash2' ? L * L + (L + 16) * o.constants.D : 0)));
     const kinfo = rt.alloc(8 * plan.batch);
-    // one scratch block per thread (header word 6: bytes per block)
-    const scratchBytes = align(4 * scratch);
-    const scratchP = scratch ? rt.alloc(scratchBytes * rt.threads) : 0;
+    // one scratch block per thread (header word 6: bytes per block); an int8 matmul decodes one
+    // 16-column panel there (K x 64 bytes, R5 W2)
+    const q8Scratch = Math.max(0, ...ops.map((o) => ((o.q8 && this.rt.int8(o.bind[1])) || (o.q4 && this.rt.q4(o.bind[1])) ? 64 * o.constants.K : 0)));
+    const scratchBytes = align(Math.max(4 * scratch, q8Scratch));
+    const scratchP = scratchBytes ? rt.alloc(scratchBytes * rt.threads) : 0;
     this.stream = rt.alloc(4 * (HEAD + OPW * ops.length));
     const words = new DataView(rt.ex.memory.buffer, this.stream, 4 * (HEAD + OPW * ops.length));
     [ops.length, L, plan.batch, this.at(plan.inputs.mask), kinfo, scratchP, scratchBytes, rt.ctl]
@@ -338,14 +481,22 @@ export class WasmPlan {
     const fixed = (d: Op['dispatch'][number], n: number): number => (typeof d === 'number' ? n : -1);
     let rec: [number, number, ...(number | { f: number })[]];
     switch (op.kernel) {
-      case 'matmul': case 'mmtile': case 'mmtile8': case 'mmtile16': {
-        rec = [this.rt.paneled(op.bind[1]) ? CODE.gemmP : CODE.gemmNT, fixed(op.dispatch[1], c.M),
-          b(0), b(1), b(2), b(3), c.N, c.K, c.ACT, c.M];
+      case 'matmul': case 'mmtile': case 'mmtile8': case 'mmtile16': case 'mmvec': {
+        const code = !this.rt.paneled(op.bind[1]) ? CODE.gemmNT
+          : this.rt.q4(op.bind[1]) ? CODE.gemmPQ4
+          : this.rt.int8(op.bind[1]) ? CODE.gemmPQ : CODE.gemmP;
+        rec = [code, fixed(op.dispatch[1], c.M), b(0), b(1), b(2), b(3), c.N, c.K, c.ACT, c.M];
+        // the scales/meta of an int8 or q4 weight (binding 4, GEMM_PQ/PQ4 argument 8)
+        if (code === CODE.gemmPQ || code === CODE.gemmPQ4) rec.push(b(4));
         break;
       }
       case 'layernorm':
         rec = [CODE.layernorm, fixed(op.dispatch[0], op.dispatch[0] as number),
           b(0), b(1), b(2), b(3), b(4), b(5), c.N, c.MODE, { f: c.EPS }];
+        break;
+      case 'rmsnorm':
+        rec = [CODE.rmsnorm, fixed(op.dispatch[0], op.dispatch[0] as number),
+          b(0), b(1), b(2), b(3), b(4), c.N, c.MODE, { f: c.EPS }];
         break;
       case 'embln':
         rec = [CODE.embln, -1, b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7),
@@ -361,22 +512,25 @@ export class WasmPlan {
         rec = [CODE.pool, -1, b(0), b(1), b(2), c.L, c.N, c.MODE, op.dispatch[1] as number];
         break;
       case 'geglu':
-        rec = [CODE.geglu, -1, b(0), b(1), c.I];
+        rec = [CODE.geglu, -1, b(0), b(1), c.I, c.ACT ?? 0];
+        break;
+      case 'qknorm':
+        rec = [CODE.qknorm, -1, b(0), b(1), b(2), c.H, c.KVH ?? c.H, c.D, { f: c.EPS }];
         break;
       case 'rope':
-        rec = [CODE.rope, -1, b(0), b(1), c.L, c.H, c.D];
+        rec = [CODE.rope, -1, b(0), b(1), c.L, c.H, c.D, c.KVH ?? c.H];
         break;
       case 'im2col':
         rec = [CODE.im2col, -1, b(0), b(1), b(2), c.N, c.L, c.KS];
         break;
       case 'attscore':
-        rec = [CODE.attscore, -1, b(0), b(2), c.L, c.H, c.D, { f: c.SCALE }];
+        rec = [CODE.attscore, -1, b(0), b(2), c.L, c.H, c.D, { f: c.SCALE }, c.KVH ?? c.H];
         break;
       case 'attsoftmax':
-        rec = [CODE.attsoftmax, -1, b(0), b(1), c.L, c.H, c.WINDOW];
+        rec = [CODE.attsoftmax, -1, b(0), b(1), c.L, c.H, c.WINDOW, c.CAUSAL ?? 0];
         break;
       case 'attpv':
-        rec = [CODE.attpv, -1, b(0), b(1), b(4), c.L, c.H, c.D];
+        rec = [CODE.attpv, -1, b(0), b(1), b(4), c.L, c.H, c.D, c.KVH ?? c.H];
         break;
       case 'attrel':
         rec = [CODE.attrel, -1, b(0), b(1), b(3), b(4), c.H, c.D, c.NM, c.MOFF, c.PART, c.L];
@@ -385,7 +539,10 @@ export class WasmPlan {
         rec = [CODE.attsoftrel, -1, b(0), b(1), b(2), b(3), b(4), c.L, c.H, c.NM, c.MOFF, { f: c.INVSCALE }];
         break;
       case 'mbattention': case 'mbflash':
-        rec = [CODE.attstd, -1, b(0), b(1), b(2), c.L, c.H, c.D, { f: c.SCALE }, c.WINDOW];
+        rec = [CODE.attstd, -1, b(0), b(1), b(2), c.L, c.H, c.D, { f: c.SCALE }, c.WINDOW, c.KVH ?? c.H, c.CAUSAL ?? 0];
+        break;
+      case 'flash2':
+        rec = [CODE.attstd, -1, b(0), b(1), b(3), c.L, c.H, c.D, { f: c.SCALE }, c.WINDOW, c.KVH ?? c.H, c.CAUSAL ?? 0];
         break;
       case 'attention':
         rec = [CODE.attrelf, -1, b(0), b(1), b(2), b(3), b(4), b(5), c.L, c.H, c.D, { f: c.SCALE }];
@@ -425,6 +582,11 @@ export class WasmPlan {
     if (i.typeIds) {
       if (!input.typeIds) throw new Error('plan needs typeIds');
       put(i.typeIds, input.typeIds);
+    }
+    if (i.candidates) {
+      if (!input.candidates) throw new Error('plan needs candidates');
+      if (!(input.candidates instanceof Float32Array)) throw new Error('the WASM executor takes f32 candidate rows');
+      put(i.candidates, input.candidates);
     }
     const rs = this.plan.rowSelect;
     if (rs) {

@@ -72,15 +72,18 @@ export const webgpuChunk = () => import('./webgpu-backend.ts');
 // The weights of a manifest on WebGPU (kh given) or on the WASM executor in a worker (kh
 // undefined; wasmTransport replaces the worker, as in the Node parity run). The WASM part loads
 // on demand.
+// f32Storage (R5): a q8 manifest run as f32 converts its other f16 tensors at upload (WebGPU only).
+// q8Decode (R5 webgpuQ8 'decode'): WebGPU only. Default for q8 manifests (undefined counts as true);
+// false with webgpuQ8 'int8', which keeps the int8 weights and runs the q8 kernels.
 export async function loadBackend(
   manifestUrl: string, manifest: Manifest, kh: KhDevice | undefined, wasmTransport?: () => Transport,
-  wasmOptions?: WasmOptions, wordsMode: WordsMode = 'full',
+  wasmOptions?: WasmOptions, wordsMode: WordsMode = 'full', f32Storage?: boolean, q8Decode?: boolean,
 ): Promise<LoadedBackend> {
   // version 3: words.bin is fetched next to the shards, before the backend is awaited
   const base = manifestUrl.slice(0, manifestUrl.lastIndexOf('/') + 1);
   const started = manifest.words ? startWords(base + manifest.words.file, manifest.words, wordsMode) : undefined;
   started?.catch(() => undefined); // a failure surfaces at the await in loadWords
-  if (kh) return (await webgpuChunk()).loadGpu(kh, manifestUrl, manifest, started);
+  if (kh) return (await webgpuChunk()).loadGpu(kh, manifestUrl, manifest, started, f32Storage, q8Decode);
   const [{ loadWasm, workerTransport }, fetched] = await Promise.all([
     import('./wasm-backend.ts'), fetchShardBytes(manifestUrl, manifest)]);
   // the words are read before the worker takes the shard bytes (a legacy join reads them)

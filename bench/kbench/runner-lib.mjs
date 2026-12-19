@@ -5,13 +5,14 @@
 
 import { chromium, firefox, webkit } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   appendFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createConnection, createServer } from 'node:net';
 import { loadavg, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
@@ -38,13 +39,51 @@ export const MODELS = [
   { slug: 'ibm-granite__granite-embedding-small-english-r2', short: 'granite', family: 'modernbert', task: 'embeddings' },
 ];
 export const BROWSERS = ['chromium', 'webkit', 'firefox', 'safari'];
-// firefox-reg (R8 Festlegung 9): a regular Firefox without a debugger connection, WASM cells only,
-// only when a filter names it (the R1 and R2 matrices stay as they were).
+// firefox-reg (R8 Festlegung 9): a regular Firefox without a debugger connection, WASM cells only.
+// It also gets the WASM cells of firefox automatically (browserFor), so a firefox WASM filter runs there.
 export const EXTRA_BROWSERS = ['firefox-reg'];
+// Default ways of the table (R1 to R8). The R5 q8 ways run only when named (--ways q8 or wasm-q8).
 export const WAYS = ['webgpu-f16', 'webgpu-f32', 'wasm'];
+// R5 (docs/R5_WORKORDER.md Festlegung 11): int8 weights. webgpu-q8 with f16 activations,
+// webgpu-q8f32 with f32 activations, wasm-q8 on the WASM plan. webgpu-q8 is the library default: the int8
+// matrices decoded once at load (webgpuQ8 'decode', since the R5 close). webgpu-q8dec: the same, explicit.
+// webgpu-q8int8: the int8 matrices stay on the GPU and the q8 kernels decode them per call (webgpuQ8 'int8').
+export const Q8_WAYS = ['webgpu-q8', 'webgpu-q8f32', 'wasm-q8', 'webgpu-q8dec', 'webgpu-q8int8'];
+export const ALL_WAYS = [...WAYS, ...Q8_WAYS];
+export const isWasm = (way) => way.startsWith('wasm');
+export const isQ8 = (way) => way.includes('q8');
+// Command-line way names (f16, q8, wasm, wasm-q8) to the full names (webgpu-f16, webgpu-q8, wasm, wasm-q8).
+export const fullWay = (w) => (isWasm(w) ? w : `webgpu-${w.replace('webgpu-', '')}`);
+// The q8 WebGPU ways have no ORT q8 opponent: their ORT cell is the ORT cell of the f16 resp. f32 way.
+export const ORT_OPPONENT = { 'webgpu-q8': 'webgpu-f16', 'webgpu-q8f32': 'webgpu-f32', 'webgpu-q8dec': 'webgpu-f16', 'webgpu-q8int8': 'webgpu-f16' };
 export const LENGTHS = ['128', '512', 'real'];
 export const BUCKETS = [128, 512];
 export const ENGINES = ['kleinhirn', 'ort'];
+
+function deepFreeze(o) {
+  for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v);
+  return Object.freeze(o);
+}
+
+// Messprotokoll, Standardprofil (docs/MESSPROTOKOLL.md): the settings of the R8 table (FINDINGS §58, §61;
+// engine 0d5caf8, ORT screen f78f96b), the best complete run. Every stage uses them unless a flag names a
+// deviation, and a deviation lands in the state key (threads) or the tag (no isolation).
+export const PROFILE = deepFreeze({
+  khWasmThreads: 'auto',
+  firefoxWasm: 'firefox-reg',
+  crossOriginIsolated: true,
+  // fingerprint: ortBestFingerprint of the file, over the winners only (a screen rewrites date and commit every time)
+  ortBest: { file: 'data/kbench/ort-best.json', fingerprint: '196a41d414136bef185dc125ac97b49839f552eee62fdfba465e65b9fe098413', commit: 'f78f96b' },
+  // Sample sizes per stage kind (n and warmup). An n object picks by length: real or short (L128, L512).
+  samples: {
+    screen: { wasm: { n: { real: 40, short: 20 }, warmup: 3 }, webgpu: { n: 100, warmup: 20 } },
+    mem: { wasm: { n: { real: 40, short: 10 }, warmup: 2 }, webgpu: { n: { real: 60, short: 40 }, warmup: 10 } },
+    control: { n: 300, warmup: 20 },
+    // R8 step (Festlegung 1): Chromium n = 50, WebKit and the others n = 20, full length only
+    ab: { wasmChromium: { n: 50, warmup: 5 }, wasmOther: { n: 20, warmup: 3 } },
+    table: { wasm: { n: { real: 200, short: 50 }, warmup: 5 }, webgpu: { n: { real: 200, short: 100 }, warmup: 20 } },
+  },
+});
 
 export const modelOf = (slug) => MODELS.find((m) => m.slug === slug);
 
@@ -76,24 +115,176 @@ export function parseFilters(args) {
   const wanted = models ? models.split(',').map((m) => shorts[m.toLowerCase()] ?? m) : null;
   return {
     browsers: val('--browsers') ? pick([...BROWSERS, ...EXTRA_BROWSERS], val('--browsers'), 'browsers') : BROWSERS,
-    ways: pick(WAYS, val('--ways')?.split(',').map((w) => (w === 'wasm' ? w : `webgpu-${w.replace('webgpu-', '')}`)).join(','), 'ways'),
+    ways: val('--ways')
+      ? pick(ALL_WAYS, val('--ways').split(',').map(fullWay).join(','), 'ways')
+      : WAYS,
     models: wanted ? pick(slugs, wanted.join(','), 'models') : slugs,
     lengths: pick(LENGTHS, val('--lengths'), 'lengths'),
     engines: pick(ENGINES, val('--engines'), 'engines'),
   };
 }
 
-// Table cells in run order: browser, way, then model and length (Phase 2).
+// R8 Festlegung 9 (FINDINGS §58): WASM in Firefox runs in the regular Firefox; Playwright-Firefox
+// compiles WASM with the baseline tier only. Implements PROFILE.firefoxWasm (Messprotokoll, Standardprofil).
+export const browserFor = (browser, way) => (browser === 'firefox' && isWasm(way) ? 'firefox-reg' : browser);
+
+// R8 Festlegung 9 (docs/MESSPROTOKOLL.md): no WASM cell runs in Playwright-Firefox, except in the R1
+// capability probe, and firefox-reg runs WASM only. Env pages have no way and always pass.
+export function assertBrowserForWay(browser, way, stage) {
+  if (!way) return;
+  if (browser === 'firefox' && isWasm(way) && stage !== 'probe') {
+    throw new Error(`${way} in Playwright-Firefox (stage ${stage}): WASM runs in firefox-reg (R8 Festlegung 9, docs/MESSPROTOKOLL.md)`);
+  }
+  if (browser === 'firefox-reg' && !isWasm(way)) {
+    throw new Error(`${way} in firefox-reg: firefox-reg runs WASM ways only (R8 Festlegung 9, docs/MESSPROTOKOLL.md)`);
+  }
+}
+
+// Table cells in run order: browser, way, then model and length (Phase 2). Within one requested
+// browser its own cells come first, then the routed ones (browserFor). A cell asked for twice appears once.
 export function cellMatrix({ browsers, ways, models, lengths }) {
   const cells = [];
+  const seen = new Set();
+  const allowed = (b, w) => ways.includes(w) && (!EXTRA_BROWSERS.includes(b) || isWasm(w));
   for (const browser of [...BROWSERS, ...EXTRA_BROWSERS].filter((b) => browsers.includes(b))) {
-    for (const way of WAYS.filter((w) => ways.includes(w) && (!EXTRA_BROWSERS.includes(browser) || w === 'wasm'))) {
+    const wanted = ALL_WAYS.filter((w) => allowed(browser, w));
+    const own = wanted.filter((w) => browserFor(browser, w) === browser);
+    const routed = wanted.filter((w) => browserFor(browser, w) !== browser);
+    for (const way of [...own, ...routed]) {
       for (const slug of models) for (const len of LENGTHS.filter((l) => lengths.includes(l))) {
-        cells.push({ browser, way, slug, len });
+        const cell = { browser: browserFor(browser, way), way, slug, len };
+        if (seen.has(cellKey(cell))) continue;
+        seen.add(cellKey(cell));
+        cells.push(cell);
       }
     }
   }
   return cells;
+}
+
+// One preflight cell per browser route (Playwright-Firefox and firefox-reg count as two routes), in
+// first-seen order. Per route: the first cell that `missing` accepts (null reason), or a route with way
+// null and the reasons of its cells. Model MiniLM at L128, the shortest check.
+export function preflightCells(f, missing) {
+  const routes = new Map();
+  for (const b of f.browsers) {
+    for (const way of f.ways) {
+      if (EXTRA_BROWSERS.includes(b) && !isWasm(way)) continue;
+      const cell = { browser: browserFor(b, way), way, slug: MODELS[0].slug, len: '128' };
+      if (!routes.has(cell.browser)) routes.set(cell.browser, []);
+      routes.get(cell.browser).push(cell);
+    }
+  }
+  return [...routes].map(([browser, cells]) => {
+    const reasons = [];
+    for (const c of cells) {
+      const why = missing(c);
+      if (!why) return c;
+      reasons.push(why);
+    }
+    return { browser, way: null, reasons };
+  });
+}
+
+// Files the kbench page needs from the served worktree, as messages for what is missing: the built
+// bundle, the model folder and the K28.8 inputs (models/ is shared per symlink; a fresh worktree lacks
+// both until linked and built). `exists` is injectable for tests.
+export function preflightMissingFiles(root, slug, { exists = existsSync } = {}) {
+  const out = [];
+  if (!exists(join(root, 'dist/kleinhirn.js'))) out.push(`no dist/kleinhirn.js in ${root}: run npm run build there`);
+  const model = join(root, 'models/k28', slug);
+  if (!exists(model)) out.push(`no ${model}: link models/k28 into this worktree (ln -s ../kleinhirn-k28/models/k28 models/k28)`);
+  else if (!exists(join(model, 'k28.8/inputs-L128.json'))) out.push(`no ${join(model, 'k28.8/inputs-L128.json')}: K28.8 inputs missing`);
+  return out;
+}
+
+// Pids of running Safari apps (pgrep -x Safari), empty when none.
+export function safariPids() {
+  try { return sh('pgrep', ['-x', 'Safari']).split('\n').filter(Boolean).map(Number); } catch { return []; }
+}
+
+// kleinhirn-WASM threads of the table, mem and preflight stages: auto (all cores, at most 8) unless
+// --threads names a count. The R5 table ran 14. to 16.10. without --threads and so with one thread, while
+// R8 measured with auto and ORT runs with all cores; those cells were not comparable.
+export const khThreads = (f) => f.threads ?? PROFILE.khWasmThreads;
+
+// State key suffix: none for auto, |t<n> for an explicit count, so a one-thread cell never stands in
+// for the standard one.
+export const threadKeySuffix = (threads) => (threads === undefined || threads === null || threads === 'auto' ? '' : `|t${threads}`);
+
+// Why the threads a kleinhirn-WASM run reports differ from the ones asked, or null. auto must give more
+// than one thread (one means no cross-origin isolation or a wrong option); a count must match exactly.
+export function threadsMismatch(asked, used) {
+  if (typeof used !== 'number') return `asked ${asked}, the run reports ${used ?? 'none'}`;
+  if (asked === 'auto') return used > 1 ? null : `asked auto, ran with ${used}`;
+  return used === Number(asked) ? null : `asked ${asked}, ran with ${used}`;
+}
+
+// sha256 over the ORT winners of ort-best.json (cell key, graph, build, capture, dynamic, threads), sorted by key.
+export function ortBestFingerprint(doc) {
+  const rows = Object.keys(doc?.cells ?? {}).sort().map((k) => {
+    const w = doc.cells[k]?.winner;
+    return [k, w ? [w.graph ?? null, w.build ?? null, w.capture === true, w.dynamic === true, w.threads ?? null] : null];
+  });
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+}
+
+// Messprotokoll, Standardprofil: data/kbench/ort-best.json must hold the ORT winners of the standard profile.
+// A screen that picks other winners stops the table stages until a commit updates PROFILE.ortBest.
+export function ortBestDeviation(root, { read = (p) => readFileSync(p) } = {}) {
+  let doc;
+  try { doc = JSON.parse(read(join(root, PROFILE.ortBest.file))); } catch (e) {
+    return `${PROFILE.ortBest.file} ${e.code === 'ENOENT' ? 'missing' : 'unreadable'}: the standard profile needs the R8 screen setting (f78f96b)`;
+  }
+  if (ortBestFingerprint(doc) === PROFILE.ortBest.fingerprint) return null;
+  return 'data/kbench/ort-best.json has other ORT winners than the standard profile (R8 screen f78f96b): take them over by updating PROFILE.ortBest.fingerprint in a commit';
+}
+
+// Messprotokoll, Standardprofil: isolation is the standard. KBENCH_NO_COI=1 is the one deviation, and it needs a
+// tag with 'nocoi' (R8 used r8nocoi), so its numbers cannot pass for the standard table. null when allowed or unset.
+export function coiDeviation(env, tag) {
+  if (env.KBENCH_NO_COI !== '1' || String(tag).includes('nocoi')) return null;
+  return `KBENCH_NO_COI=1 with tag ${tag}: the standard profile needs cross-origin isolation; the no-isolation deviation needs a tag with nocoi (Messprotokoll, Standardprofil)`;
+}
+
+export const isolationRequired = (env) => env.KBENCH_NO_COI !== '1';
+
+// Messprotokoll, Standardprofil: kleinhirn-WASM records off the profile (threads other than PROFILE.khWasmThreads,
+// or not cross-origin isolated) move from tag <tag> to tag <to>. Records on the profile stay, so a second call
+// moves nothing. A target that exists is a conflict and that record does not move. Does not mutate.
+export function requeueKeys(runs, cells, tag, to) {
+  const key = (t, c) => `${t === 'r1' ? '' : `${t}-`}table|${cellKey(c)}|kleinhirn`;
+  const moves = [];
+  const conflicts = [];
+  for (const c of cells) {
+    if (!isWasm(c.way)) continue;
+    const from = key(tag, c);
+    const rec = runs[from];
+    if (!rec || rec.error) continue;
+    const off = threadsMismatch(PROFILE.khWasmThreads, rec.config?.threads) !== null || rec.isolated === false;
+    if (!off) continue;
+    const dest = key(to, c);
+    if (runs[dest]) conflicts.push(dest);
+    else moves.push([from, dest]);
+  }
+  return { moves, conflicts };
+}
+
+// Automation failures per browser (an object of this process, never persisted): the first failure is retried, the second in a
+// row stops ('stop'). A success clears the count, so two failures count only in a row.
+export function noteAutomationFailure(automation, browser, message) {
+  const a = (automation[browser] ??= { fails: 0 });
+  a.fails += 1;
+  a.last = message;
+  if (a.fails >= 2) { a.failed = message; return 'stop'; }
+  return 'retry';
+}
+
+export function noteAutomationSuccess(automation, browser) {
+  const a = automation[browser];
+  if (!a) return;
+  a.fails = 0;
+  delete a.last;
 }
 
 // Engine order within a cell alternates with the cell index (Festlegung 4).
@@ -113,7 +304,7 @@ export function median(xs) {
 export function missingReason(browser, way, engine, probe) {
   if (!probe) return 'fehlt: Browser nicht geprobt';
   if (probe.automationError) return `fehlt: Automatisierung (${probe.automationError})`;
-  if (way !== 'wasm') {
+  if (!isWasm(way)) {
     if (!probe.env?.webgpu) return 'fehlt: kein WebGPU';
     if (way === 'webgpu-f16' && !probe.env?.adapter?.shaderF16) return 'fehlt: kein shader-f16';
   }
@@ -142,13 +333,18 @@ export function engineGzip(root, engine, files) {
 
 // Output rows (base64 float32) against the K28.8 CPU f32 reference of the full-length inputs
 // (models/k28/<slug>/k28.8/cpu-f32-L<L>.bin, rows indexed by input number).
+// logits: reference top-2 gap below which a bench row is a tie (R5, same zone as the reranking pairs)
+export const TIE = 0.1;
+
 export function compareToReference(outputs, refBuf, firstInput, width, task) {
   const raw = Buffer.from(outputs.base64, 'base64'); // pooled buffer: respect byteOffset
   const got = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const ref = new Float32Array(refBuf.buffer.slice(refBuf.byteOffset, refBuf.byteOffset + refBuf.byteLength));
   const w = outputs.width;
   if (w !== width) throw new Error(`output width ${w} != reference width ${width}`);
-  let maxAbs = 0; let same = 0; let minCos = 1;
+  // R5 (Noa, 13.10.): rows whose reference top-2 logits lie closer than TIE are no decision for the
+  // q8 verdict (argmaxAgreementDecisive); they are counted in tieRows and tieFlips.
+  let maxAbs = 0; let same = 0; let minCos = 1; let decisive = 0; let decisiveSame = 0; let tieFlips = 0;
   for (let r = 0; r < outputs.rows; r += 1) {
     const a = got.subarray(r * w, (r + 1) * w);
     const b = ref.subarray((firstInput + r) * w, (firstInput + r + 1) * w);
@@ -160,10 +356,14 @@ export function compareToReference(outputs, refBuf, firstInput, width, task) {
       if (b[k] > b[ib]) ib = k;
     }
     if (ia === ib) same += 1;
+    let second = -Infinity;
+    for (let k = 0; k < w; k += 1) if (k !== ib && b[k] > second) second = b[k];
+    if (b[ib] - second >= TIE) { decisive += 1; if (ia === ib) decisiveSame += 1; } else if (ia !== ib) tieFlips += 1;
     minCos = Math.min(minCos, dot / Math.sqrt(na * nb));
   }
   return { rows: outputs.rows, maxAbsDiff: maxAbs,
-    ...(task === 'sequence-classification' ? { argmaxAgreement: same / outputs.rows } : {}),
+    ...(task === 'sequence-classification' ? { argmaxAgreement: same / outputs.rows,
+      argmaxAgreementDecisive: decisive ? decisiveSame / decisive : 1, tieRows: outputs.rows - decisive, tieFlips } : {}),
     ...(task === 'embeddings' ? { minCosine: minCos } : {}) };
 }
 
@@ -175,23 +375,35 @@ export function compareToReference(outputs, refBuf, firstInput, width, task) {
 // an embedding model with an L2-normalizing head (MiniLM) is measured on the normalized vector, the
 // page compares the vector before the norm, so there the absolute bound does not apply and the
 // cosine decides.
+// R5 q8 ways (Festlegung 11, Entscheidung 2): decisions at least 99.5 %, embedding cosine >= 0.999,
+// and the 3 x delta_sim bound with delta_sim of the int8 simulation (q8SimDelta, the caller passes it).
 export function parityVerdict(way, task, acc, vsRef, deltaSim, normalized = false) {
   const reasons = [];
   const f16 = way === 'webgpu-f16';
+  const q8 = isQ8(way);
   const decision = acc.argmaxAgreement ?? acc.bestPassageAgreement;
-  const need = f16 ? 0.995 : 1;
+  const need = f16 || q8 ? 0.995 : 1;
+  const cosMin = q8 ? 0.999 : 0.9999;
   if (acc.finite === false) reasons.push('nicht endlich');
   if (typeof decision === 'number' && decision < need) reasons.push(`Entscheidung ${decision} < ${need}`);
-  if (task === 'embeddings' && acc.minCosine < 0.9999) reasons.push(`Kosinus ${acc.minCosine} < 0.9999`);
+  if (task === 'embeddings' && acc.minCosine < cosMin) reasons.push(`Kosinus ${acc.minCosine} < ${cosMin}`);
   const diff = acc.maxAbsLogitDiff ?? acc.maxAbsDiff;
-  const absBound = f16 && deltaSim && !normalized;
+  const absBound = (f16 || q8) && deltaSim && !normalized;
   if (absBound && typeof diff === 'number' && diff > 3 * deltaSim) reasons.push(`Abweichung ${diff} > 3 x ${deltaSim}`);
   if (vsRef) {
     if (absBound && vsRef.maxAbsDiff > 3 * deltaSim) reasons.push(`Abweichung gegen CPU f32 ${vsRef.maxAbsDiff} > 3 x ${deltaSim}`);
-    if (typeof vsRef.argmaxAgreement === 'number' && vsRef.argmaxAgreement < need) reasons.push(`Argmax gegen CPU f32 ${vsRef.argmaxAgreement}`);
-    if (typeof vsRef.minCosine === 'number' && vsRef.minCosine < 0.9999) reasons.push(`Kosinus gegen CPU f32 ${vsRef.minCosine}`);
+    const agree = q8 && typeof vsRef.argmaxAgreementDecisive === 'number' ? vsRef.argmaxAgreementDecisive : vsRef.argmaxAgreement;
+    if (typeof agree === 'number' && agree < need) reasons.push(`Argmax gegen CPU f32 ${agree}`);
+    if (typeof vsRef.minCosine === 'number' && vsRef.minCosine < cosMin) reasons.push(`Kosinus gegen CPU f32 ${vsRef.minCosine}`);
   }
   return { pass: reasons.length === 0, reasons };
+}
+
+// R5: delta_sim of the int8 simulation for a q8 way (f16 activations for webgpu-q8, webgpu-q8dec and webgpu-q8int8, f32 for the
+// others), bench/results/r5-int8-sim/<slug>-<act>-g32-s16.json. null when the file is missing.
+export function q8SimDelta(slug, way) {
+  const act = ['webgpu-q8', 'webgpu-q8dec', 'webgpu-q8int8'].includes(way) ? 'f16' : 'f32';
+  return readJson(join(RESULTS, 'r5-int8-sim', `${slug}-${act}-g32-s16.json`), {}).delta_sim ?? null;
 }
 
 // Geometric mean of the ratios new / ref minus 1 (the R8 step value, docs/R8_WORKORDER.md Festlegung 3).
@@ -200,7 +412,20 @@ export const geoChange = (rows) => Math.exp(rows.reduce((s, r) => s + Math.log(r
 const fmt = (v, d = 2) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '');
 
 // Standard sample size of the table (Festlegung 4); cells below it are marked as shorter samples.
-export const standardN = (way, len) => (len === 'real' ? 200 : way === 'wasm' ? 50 : 100);
+export const standardN = (way, len) => (len === 'real' ? 200 : isWasm(way) ? 50 : 100);
+
+// Sample size and warmup of a stage cell (Messprotokoll, Probenumfang; the numbers are PROFILE.samples).
+export function sampleSizes(way, len, kind, browser = 'chromium') {
+  const S = PROFILE.samples;
+  const wasm = isWasm(way);
+  const real = len === 'real';
+  const size = (s) => ({ n: typeof s.n === 'number' ? s.n : s.n[real ? 'real' : 'short'], warmup: s.warmup });
+  if (kind === 'screen') return size(wasm ? S.screen.wasm : S.screen.webgpu);
+  if (kind === 'mem') return size(wasm ? S.mem.wasm : S.mem.webgpu);
+  if (kind === 'control') return size(S.control);
+  if (kind === 'ab' && wasm) return size(browser === 'chromium' ? S.ab.wasmChromium : S.ab.wasmOther);
+  return size(wasm ? S.table.wasm : S.table.webgpu);
+}
 
 // One table cell of an engine from its run record, or the missing reason.
 export function cellEntry(run, missing) {
@@ -233,7 +458,11 @@ export function summarizeTable(cells, get, mem, miss) {
   });
 }
 
-const waysLabel = { 'webgpu-f16': 'WebGPU f16', 'webgpu-f32': 'WebGPU f32', wasm: 'WASM' };
+const waysLabel = {
+  'webgpu-f16': 'WebGPU f16', 'webgpu-f32': 'WebGPU f32', wasm: 'WASM',
+  'webgpu-q8': 'WebGPU q8', 'webgpu-q8f32': 'WebGPU q8, f32 Aktivierungen', 'wasm-q8': 'WASM q8',
+  'webgpu-q8dec': 'WebGPU q8, beim Laden dekodiert', 'webgpu-q8int8': 'WebGPU q8, int8 im Kernel',
+};
 const lenLabel = { 128: 'L128 voll', 512: 'L512 voll', real: 'echte Länge' };
 
 function cellText(e, withMem) {
@@ -263,6 +492,8 @@ export function renderMarkdown(table, meta) {
     const [browser, way] = k.split('|');
     if (browser !== lastBrowser) { out.push(`## ${browser}`, ''); lastBrowser = browser; }
     out.push(`### ${browser}, ${waysLabel[way]}`, '');
+    if (ORT_OPPONENT[way]) out.push(`ORT-Gegner: die ORT-Zellen von ${waysLabel[ORT_OPPONENT[way]]} (kein ORT-q8 für WebGPU). Parität kleinhirn: Entscheidungen mindestens 99,5 %, Kosinus 0,999, Abweichung höchstens 3 x delta_sim.`, '');
+    else if (isQ8(way)) out.push('ORT-Gegner: ORT-Web wasm mit dem int8-Graph (`*-q8.onnx`, `quantize_dynamic`, per Kanal). Parität kleinhirn wie oben; ORT-Zellen ohne Urteil, nur Entscheidungen und Kosinus.', '');
     out.push('| Modell | Länge | kleinhirn Median | p95 | MB | MiB | ORT Median | p95 | MB | MiB | Faktor | Parität kleinhirn | ORT-Einstellung |');
     out.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const r of rows) {
@@ -322,26 +553,38 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const load1 = () => loadavg()[0];
 export const sh = (cmd, a, opts = {}) => execFileSync(cmd, a, { encoding: 'utf8', ...opts }).trim();
 
-function foreignBenchProcesses(own) {
-  const out = [];
-  for (const pat of ['vite', 'ms-playwright']) {
-    let r = '';
-    try { r = sh('pgrep', ['-fl', pat]); } catch { /* none */ }
-    for (const line of r.split('\n').filter(Boolean)) {
-      if (!own.has(Number(line.split(' ')[0]))) out.push(line.slice(0, 160));
-    }
-  }
-  return out;
+// A Playwright browser or Vite, by the executable. A shell whose command text mentions vite is no bench
+// process (the Claude shell that started a night run on 15.10. was reported as one).
+export function isBenchProcess(command) {
+  const tokens = command.trim().split(/\s+/);
+  const exe = tokens[0] ?? '';
+  if (exe.includes('/ms-playwright/')) return true;
+  if (/(^|\/)vite(\.js)?$/.test(exe)) return true;
+  return /(^|\/)node$/.test(exe) && /(^|\/)vite(\.js)?$/.test(tokens[1] ?? '');
 }
 
-// Start rule: no foreign bench process, 1-minute load below MAX_LOAD (wait up to 30 minutes, then pause).
-export async function checkEnvironment(ctx) {
+function foreignBenchProcesses(own) {
+  let out = '';
+  try { out = sh('ps', ['-Ao', 'pid=,command=']); } catch { return []; }
+  return out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(.*)$/))
+    .filter((m) => m && !own.has(Number(m[1])) && isBenchProcess(m[2]))
+    .map((m) => `${m[1]} ${m[2]}`.slice(0, 160));
+}
+
+async function noForeignProcesses(ctx) {
   let foreign = foreignBenchProcesses(ctx.ownPids);
   for (let i = 0; i < 5 && foreign.length; i += 1) {
     await sleep(2000);
     foreign = foreignBenchProcesses(ctx.ownPids);
   }
   if (foreign.length) throw new PauseError(`foreign bench processes:\n${foreign.join('\n')}`);
+}
+
+// Start rule: no foreign bench process, 1-minute load below MAX_LOAD (wait up to 30 minutes, then pause).
+// The foreign check runs again after the load wait: on 14.10. a Chrome started 00:16:25 during the wait
+// and the first G8 f32 run measured next to it.
+export async function checkEnvironment(ctx) {
+  await noForeignProcesses(ctx);
   const t0 = Date.now();
   while (load1() >= MAX_LOAD) {
     if (Date.now() - t0 > LOAD_WAIT_MS) {
@@ -349,6 +592,7 @@ export async function checkEnvironment(ctx) {
     }
     await sleep(15000);
   }
+  if (Date.now() - t0 > 1000) await noForeignProcesses(ctx);
   return { loadStart: Number(load1().toFixed(2)), waitedSeconds: Math.round((Date.now() - t0) / 1000) };
 }
 
@@ -404,26 +648,79 @@ export const bundleBytes = () => {
 
 // ---------------------------------------------------------------- browsers
 
+// Direct children of this process with their process group.
+export function ownChildren() {
+  let out = '';
+  try { out = sh('ps', ['-Ao', 'pid=,ppid=,pgid=,command=']); } catch { return []; }
+  return out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/))
+    .filter((m) => m && Number(m[2]) === process.pid)
+    .map((m) => ({ pid: Number(m[1]), pgid: Number(m[3]), command: m[4] }));
+}
+
+export const groupMembers = (pgid) => {
+  try { return sh('pgrep', ['-g', String(pgid)]).split('\n').filter(Boolean).map(Number); } catch { return []; }
+};
+
+// Playwright's own close gives up after 30 s and kills; this limit lies above it.
+export const CLOSE_TIMEOUT_MS = 40000;
+
+// Close a browser, then make sure its process group is gone. `close` gets timeoutMs; a group still
+// alive 2 s after that gets SIGKILL. `pgid` must be the group of a browser this process started
+// (Playwright launches it detached, so its pid leads its own group); null skips the group check.
+// Never throws: errors and kills go to `log`, the result says what happened.
+export async function closeBrowserTree(label, close, pgid, { timeoutMs = CLOSE_TIMEOUT_MS, log = console.error } = {}) {
+  let error = null;
+  let timer;
+  try {
+    await Promise.race([close(), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`no close within ${timeoutMs} ms`)), timeoutMs); })]);
+  } catch (e) {
+    error = String(e?.message ?? e).slice(0, 200);
+    log(`close ${label}: ${error}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!pgid) return { error, killed: [], survivors: [] };
+  let left = groupMembers(pgid);
+  for (let i = 0; i < 20 && left.length; i += 1) { await sleep(100); left = groupMembers(pgid); }
+  if (!left.length) return { error, killed: [], survivors: [] };
+  log(`close ${label}: process group ${pgid} still alive after close (${left.join(' ')}), SIGKILL`);
+  try { process.kill(-pgid, 'SIGKILL'); } catch (e) { log(`close ${label}: kill -${pgid}: ${e.message}`); }
+  let survivors = groupMembers(pgid);
+  for (let i = 0; i < 50 && survivors.length; i += 1) { await sleep(100); survivors = groupMembers(pgid); }
+  if (survivors.length) log(`close ${label}: process group ${pgid} survives SIGKILL (${survivors.join(' ')})`);
+  return { error, killed: left, survivors };
+}
+
 // Resolves to { label, version, goto(url), state(), result(), close() }.
 export async function openBrowser(name, globalName = 'khKbenchResult') {
   if (name === 'safari') return openSafari(globalName);
   if (name === 'firefox-reg') return openFirefoxRegular();
   const type = { chromium, webkit, firefox }[name];
   if (!type) throw new Error(`unknown browser ${name}`);
+  const before = new Set(ownChildren().map((c) => c.pid));
   const browser = await type.launch({ headless: false });
-  const page = await browser.newPage();
+  const fresh = ownChildren().filter((c) => !before.has(c.pid) && c.pgid === c.pid);
+  if (fresh.length !== 1) console.error(`${name}: ${fresh.length} new process groups after launch, close checks no group`);
+  const pgid = fresh.length === 1 ? fresh[0].pgid : null;
+  let page;
+  try {
+    page = await browser.newPage();
+  } catch (e) {
+    await closeBrowserTree(name, () => browser.close(), pgid);
+    throw e;
+  }
   const crash = { error: null };
   page.on('crash', () => { crash.error = 'page crashed'; });
   page.on('pageerror', (e) => { crash.pageError = String(e).slice(0, 300); });
   return {
-    label: `${name}-${browser.version()}`, version: browser.version(), rootProcess: true,
+    label: `${name}-${browser.version()}`, version: browser.version(), rootProcess: true, pgid,
     goto: (url) => page.goto(url),
     async state() {
       if (crash.error) return { done: true, error: crash.error };
       try { return await page.evaluate((g) => { const r = window[g]; return r ? { stage: r.stage, done: r.done === true } : { stage: 'none', done: false }; }, globalName); } catch (e) { return { stage: 'nav', done: false, note: String(e).slice(0, 80) }; }
     },
     result: () => page.evaluate((g) => window[g], globalName),
-    close: () => browser.close(),
+    close: () => closeBrowserTree(`${name}-${browser.version()}`, () => browser.close(), pgid),
   };
 }
 
@@ -468,7 +765,7 @@ async function openSafari(globalName) {
       label: `safari-${version}`, version, rootProcess: false,
       async goto(url) { await call('POST', `/session/${sid}/url`, { url }); },
       async state() {
-        try { return JSON.parse(await exec(`var r = window.${globalName}; return JSON.stringify(r ? { stage: r.stage, done: r.done === true } : { stage: 'none', done: false });`)); } catch (e) { return { stage: 'nav', done: false, note: String(e).slice(0, 80) }; }
+        try { return JSON.parse(await exec(`var r = window.${globalName}; var s = r ? { stage: r.stage, done: r.done === true } : { stage: 'none', done: false }; s.vis = document.visibilityState; return JSON.stringify(s);`)); } catch (e) { return { stage: 'nav', done: false, note: String(e).slice(0, 80) }; }
       },
       result: async () => JSON.parse(await exec(`return JSON.stringify(window.${globalName})`)),
       close: cleanup,
@@ -481,7 +778,19 @@ async function openSafari(globalName) {
 
 // ---------------------------------------------------------------- regular Firefox (R8)
 
-export const FIREFOX_APP = process.env.KBENCH_FIREFOX_APP ?? join(ROOT, 'models/browsers/Firefox.app');
+// Firefox 157 lives once, in the main worktree's models/browsers (models/ is shared per symlink).
+// KBENCH_FIREFOX_APP overrides; the own worktree's copy wins when it exists. Without any copy the
+// shared path is returned, so the error names the shared place.
+export function mainWorktreeRoot() {
+  try { return dirname(sh('git', ['-C', ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir'])); } catch { return null; }
+}
+
+export function firefoxAppPath({ env = process.env, root = ROOT, mainRoot = mainWorktreeRoot(), exists = existsSync } = {}) {
+  if (env.KBENCH_FIREFOX_APP) return env.KBENCH_FIREFOX_APP;
+  const own = join(root, 'models/browsers/Firefox.app');
+  const shared = mainRoot ? join(mainRoot, 'models/browsers/Firefox.app') : own;
+  return exists(own) ? own : shared;
+}
 
 const FIREFOX_PREFS = [
   ['browser.shell.checkDefaultBrowser', false], ['browser.startup.homepage_override.mstone', 'ignore'],
@@ -497,9 +806,10 @@ const FIREFOX_PREFS = [
 // ?khpost=<collector> (bench/kbench/post.ts) and posts its stage and result; this process
 // collects them. A result with navigator.webdriver true is an error.
 async function openFirefoxRegular() {
-  const bin = join(FIREFOX_APP, 'Contents/MacOS/firefox');
-  if (!existsSync(bin)) throw new Error(`no Firefox at ${FIREFOX_APP}`);
-  const version = sh('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', join(FIREFOX_APP, 'Contents/Info.plist')]);
+  const app = firefoxAppPath();
+  const bin = join(app, 'Contents/MacOS/firefox');
+  if (!existsSync(bin)) throw new Error(`no Firefox at ${app}`);
+  const version = sh('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', join(app, 'Contents/Info.plist')]);
   const token = Math.random().toString(36).slice(2);
   let stage = { stage: 'none', done: false };
   let result = null;

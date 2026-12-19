@@ -115,9 +115,7 @@ Microsoft. It is the baseline for every speed number below.
   path (941 vs 1,442 MiB for GLiNER2.5-small in f16, 1,138 vs 1,599 MiB
   for Julia 1). The ORT peaks are from September; kleinhirn's grew by 5
   to 14 % with the new kernels.
-- **Small.** The engine is 47 KB gzip, plus 16 KB for the WASM
-  path (17 KB with threads). ORT's WebGPU runtime files are 6.3 MB gzip (25.9 MB raw).
-  The model weights come on top in both cases.
+- **Small.** The core engine is 17.9 KB gzip (`kleinhirn.js`), plus 14.9 KB for the WebGPU backend chunk (0.95 KB lazy chunk for `q4-g32`) or 16 KB for the WASM path (17 KB with threads). ORT's WebGPU runtime files are 6.3 MB gzip (25.9 MB raw). The model weights come on top in both cases.
 - **Not done yet.** Phones have not been measured since the kernels
   changed (October 2026); the last iPhone run missed the latency target
   (below).
@@ -125,6 +123,23 @@ Microsoft. It is the baseline for every speed number below.
   a fixed protocol: interleaved runs, a quiet machine, the median of
   three repetitions. Details under "How we measure" and in
   `docs/FINDINGS.md`, sections 14 and 15.
+
+## Engine v2 (December 2026)
+
+Engine v2 adds modern 2026 encoder architectures, a prefill-only decision mode for small causal LLMs, a static memory-arena compiler, portable 4-bit weights, and hardware-adaptive WebGPU kernels. All numbers below were measured on an Apple M1 Pro in Playwright-Chromium with `timestamp-query` and validation scopes.
+
+- **New architectures and Decision Mode.** Support for NeoBERT, EuroBERT, and Qwen3 (`RMSNorm`, `SwiGLU`, GQA, `headDim` up to 128, causal masking, per-head QK-Norm, and `pool MODE=2` for the last valid token). `EncoderModel.decide` and `decideIds` upload only the candidate token rows from `words.bin` (sparse `lm_head`), avoiding a 311 MB full vocabulary projection on the GPU.
+- **Real `Qwen/Qwen3-0.6B` in the browser (WebGPU `MINIMUM_LIMITS`).** Verified on three decision prompts against PyTorch fp32 (`lm_head` discarded, `311.8 MB` `words.bin` kept on CPU):
+  - `f16` (880.9 MB GPU weights, 5.10 s load): 23.6 / 24.3 / 25.7 ms, max logit error 0.0069 to 0.0124, cosine 1.000000, 3/3 argmax matches.
+  - `q4-g32` (275.4 MB GPU weights, 3.20x smaller, 2.40 s load): 25.2 / 25.1 / 25.4 ms, cosine 0.997581 to 0.999980, 3/3 argmax matches.
+- **Static memory-arena compiler.** Exact live-interval analysis and greedy best-fit coloring reuse intermediate buffers across layers while honoring WebGPU usage-scope rules. Activation VRAM at L512 f16 drops by 11.1 to 33.8 % across existing encoder families. Together with `flash2` (no materialized scores buffer), Qwen3-0.6B L512 f16 drops from 36.52 to 11.52 MiB (-68.5 %).
+- **Register-blocked `flash2` and progressive `subgroups`.** ModernBERT L1024 W64 f16 drops from 2,818.0 to 458.8 us (6.14x faster, 0 MiB scores, max error 6.10e-5). Qwen3 L512 GQA causal runs 1.38x faster in f16 and 1.45x faster in f32. Safari and Firefox stay on the barrier kernels automatically.
+- **Small-M GEMV (`mmvec` + `subgroupAdd`).** At M = 1 to 4, `mmvec` beats `mmtile8` by 1.78x to 11.59x on M1 Pro: `1x1024x3072` drops from 139.8 to 20.5 us in f16 (6.80x, 306.2 GB/s), 167.2 to 14.4 us in q8 (11.59x), and 167.1 to 15.9 us in q4 (10.54x).
+- **Portable `q4-g32` quantization.** Asymmetric 4-bit weights per 32-element group (5.0 bits/weight, -68.75 % vs f16) using `unpack2x16float` with zero `bitcast<...f16>` in both WebGPU and WASM SIMD (`GEMM_PQ4`). On granite ModernBERT, encoder GPU weights drop from 56.64 to 17.71 MB (0.313x).
+- **Hardware-adaptive `subgroup_matrix` and autotuner.** Reads `adapter.info.subgroupMatrixConfigs` dynamically (preferring `f16 -> f32` on NVIDIA/AMD/Intel, falling back to `f32 -> f32` on Apple Silicon). Direct-load `mm_sgm` v2 (`col_major = true`, zero barriers in K) runs 2.02x faster than v1 on `512x3072x1024` (1,899.7 us, 1.70 TFLOPS). `autotuneMatmul` picks tile crossovers per GPU and keeps `mmtile` active on M1 Pro where it is 3 % faster.
+- **Pending re-benchmark.** The ORT comparison tables above are from October 2026. `onnxruntime-web` is bumped to `1.31.1` for the next quiet-machine comparison run.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
 ## Use cases
 

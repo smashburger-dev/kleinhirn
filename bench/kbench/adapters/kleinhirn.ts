@@ -2,6 +2,10 @@
 // with the manifest of the way, standard (minimum) limits, buckets from the spec. Inputs are
 // unpadded; the engine picks the smallest bucket that fits and dispatches only the real rows.
 // Way wasm (R2): the f32 manifest on the WASM plan executor, threads from the options (default 1).
+// R5 ways: webgpu-q8 (int8 weights, f16 activations, the library default: decoded at load), webgpu-q8f32
+// (f16Activations false), wasm-q8 (backend wasm, precision q8), webgpu-q8dec (webgpuQ8 'decode', explicit),
+// webgpu-q8int8 (webgpuQ8 'int8': the int8 matrices stay on the GPU, the q8 kernels decode per call).
+// The q8 folder is reached through the f16 manifest URL.
 
 // @ts-expect-error runtime bundle built by vite lib mode has no d.ts
 import { EncoderModel as BundleEncoderModel } from '../../../dist/kleinhirn.js';
@@ -14,7 +18,7 @@ export class KleinhirnEngine implements BenchEngine {
   readonly name: string;
   private readonly build: string;
   private enc: EncoderModelType | null = null;
-  private precision = 'f16';
+  private precision: 'f16' | 'f32' | 'q8' = 'f16';
   private wasm = false;
   private threads: number | 'auto' = 1;
   private split: Record<string, number> | undefined;
@@ -27,8 +31,8 @@ export class KleinhirnEngine implements BenchEngine {
   }
 
   async load(spec: LoadSpec): Promise<LoadInfo> {
-    this.precision = spec.way === 'webgpu-f16' ? 'f16' : 'f32';
-    this.wasm = spec.way === 'wasm';
+    this.precision = spec.way.includes('q8') ? 'q8' : spec.way === 'webgpu-f16' ? 'f16' : 'f32';
+    this.wasm = spec.way.startsWith('wasm');
     const t = spec.options.threads ?? 1;
     this.threads = t === 'auto' ? 'auto' : Number(t);
     // split=rb,cb,qb,minWork (R8 hc8 search)
@@ -38,8 +42,11 @@ export class KleinhirnEngine implements BenchEngine {
     const Model = this.build === 'dist/kleinhirn.js' ? EncoderModel
       : (await import(/* @vite-ignore */ `/${this.build}`)).EncoderModel as typeof EncoderModelType;
     this.enc = await Model.load({
-      manifestUrl: `/models/k28/${spec.model}/${this.precision}/manifest.json`,
-      precision: this.precision as 'f16' | 'f32', buckets: spec.buckets, limits: 'minimum',
+      manifestUrl: `/models/k28/${spec.model}/${this.precision === 'q8' ? 'f16' : this.precision}/manifest.json`,
+      precision: this.precision, buckets: spec.buckets, limits: 'minimum',
+      ...(spec.way === 'webgpu-q8f32' ? { f16Activations: false } : {}),
+      ...(spec.way === 'webgpu-q8dec' ? { webgpuQ8: 'decode' as const } : {}),
+      ...(spec.way === 'webgpu-q8int8' ? { webgpuQ8: 'int8' as const } : {}),
       ...(this.wasm ? { backend: 'wasm' as const, threads: this.threads, ...(this.split ? { wasmSplit: this.split } : {}) } : {}),
       ...(spec.options.words ? { words: spec.options.words as 'rows' | 'progressive' } : {}),
     });

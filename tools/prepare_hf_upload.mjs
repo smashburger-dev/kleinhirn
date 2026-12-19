@@ -74,9 +74,9 @@ const DEBERTA_MIT = `    MIT License
 
 const slugDir = (id) => resolve(K28_DIR, id.replace(/\//g, '__'));
 
-// One manifest per precision whose folder exists.
+// One manifest per precision whose folder exists. q8 (R5) reads tokenizer and words.bin from ../f16/.
 function readPrecisions(dir) {
-  return ['f16', 'f32']
+  return ['f16', 'f32', 'q8']
     .filter((prec) => existsSync(join(dir, prec)))
     .map((prec) => ({ prec, mf: JSON.parse(readFileSync(join(dir, prec, 'manifest.json'), 'utf8')) }));
 }
@@ -117,6 +117,8 @@ function select() {
     }
     for (const { prec, mf } of precs) {
       if (!mf.words) throw new Error(`${dir}/${prec}/manifest.json has no words table; version 3 with words.bin is required`);
+      // precision 'auto' follows the recommendation to ../q8/, so the q8 folder must ship with it
+      if (mf.recommendedPrecision === 'q8' && !precs.some((x) => x.prec === 'q8')) throw new Error(`${dir}/${prec} recommends q8, but there is no q8 folder`);
     }
     const family = cat?.family ?? precs[0].mf.encoder?.arch ?? '';
     models.push({
@@ -128,7 +130,8 @@ function select() {
       task: precs[0].mf.task ?? cat?.task ?? precs[0].mf.head?.type ?? '-',
       deberta: family.startsWith('deberta') || repo.startsWith('fastino/gliner2.5-'),
       precs: precs.map(({ prec, mf }) => {
-        const files = [mf.tokenizer, ...mf.shards.map((s) => s.file), mf.words.file];
+        // files of another precision folder (q8: ../f16/) ship with that folder and count there
+        const files = [mf.tokenizer, ...mf.shards.map((s) => s.file), mf.words.file].filter((f) => !f.startsWith('../'));
         const bytes = files.reduce((n, f) => n + statSync(join(dir, prec, f)).size, 0);
         return { prec, mf, files, bytes };
       }),
@@ -163,7 +166,7 @@ function readmeText(models) {
     return p ? (p.bytes / 1e6).toFixed(1) : '-';
   };
   const rows = models.map((m) =>
-    `| \`${m.id}/\` | [${m.id}](https://huggingface.co/${m.id}) | \`${m.revision.slice(0, 12)}\` | ${m.license} | ${m.task} | ${mb(m, 'f16')} | ${mb(m, 'f32')} |`);
+    `| \`${m.id}/\` | [${m.id}](https://huggingface.co/${m.id}) | \`${m.revision.slice(0, 12)}\` | ${m.license} | ${m.task} | ${mb(m, 'f16')} | ${mb(m, 'f32')} | ${mb(m, 'q8')} |`);
   return [
     '---',
     'license: other',
@@ -183,13 +186,15 @@ function readmeText(models) {
     'are for that engine. They are not a Transformers checkpoint.',
     '',
     'Each model sits in a folder named after its source repository. The `f16` folder is for WebGPU with',
-    '`shader-f16`, the `f32` folder for WebGPU f32 and WASM.',
+    '`shader-f16`, the `f32` folder for WebGPU f32 and WASM. The `q8` folder, where present, holds the layer',
+    'matrices as int8 with one f16 scale per 32 weights and reads `tokenizer.bin` and `words.bin` from `../f16/`;',
+    'kleinhirn loads it with `precision: \'q8\'`, and with `precision: \'auto\'` when the f16 manifest recommends it.',
     '',
-    '| Folder | Source model | Revision | License | Task | f16 MB | f32 MB |',
-    '|---|---|---|---|---|---|---|',
+    '| Folder | Source model | Revision | License | Task | f16 MB | f32 MB | q8 MB |',
+    '|---|---|---|---|---|---|---|---|',
     ...rows,
     '',
-    'Sizes are the sums of the files each manifest names (tokenizer, shards, words.bin), in 10^6 bytes.',
+    'Sizes are the sums of the files each manifest names (tokenizer, shards, words.bin), in 10^6 bytes; q8 counts only its own shards.',
     '',
     '## Files',
     '',

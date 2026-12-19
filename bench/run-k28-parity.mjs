@@ -79,7 +79,10 @@ const GROUPS = [
   ['--pilot-k28.5', PILOT_K285, 'k28.5'],
   ['--pilot-k28.6', PILOT_K286, 'k28.6'],
 ];
-const PRECISIONS = ['f32', 'f16'];
+// R5: q8 runs the int8 manifest (.../q8/); --q8f32 runs its f32 activations (suffix qf, else q);
+// Neither flag: the library default runs (webgpuQ8 'decode' since the R5 close), suffix q.
+// --q8decode sets webgpuQ8 'decode' (suffix d: qd, qfd), --q8int8 sets 'int8' (suffix i: qi, qfi)
+const PRECISIONS = ['f32', 'f16', 'q8'];
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const args = process.argv.slice(2);
@@ -127,7 +130,18 @@ const generation = flags.includes('--r6-g6') ? 'r6-g6' : PILOT_K286.includes(slu
 // K28.S: every model of the list is allowed; its change prefix is k28.s
 const LIST = JSON.parse(readFileSync('data/k28/models.json', 'utf8')).models.map((e) => e.id.replace('/', '__'));
 if (!LIST.includes(slug) || !PRECISIONS.includes(precision)) {
-  console.error('usage: run-k28-parity.mjs <slug> <f32|f16> [port] [--layers]');
+  console.error('usage: run-k28-parity.mjs <slug> <f32|f16|q8> [port] [--layers]');
+  process.exit(2);
+}
+const q8f32 = flags.includes('--q8f32');
+if (q8f32 && precision !== 'q8') {
+  console.error('usage: --q8f32 needs precision q8');
+  process.exit(2);
+}
+const q8decode = flags.includes('--q8decode');
+const q8int8 = flags.includes('--q8int8');
+if ((q8decode || q8int8) && (precision !== 'q8' || flags.includes('--wasm') || (q8decode && q8int8))) {
+  console.error('usage: --q8decode or --q8int8 needs precision q8, no --wasm, and only one of them');
   process.exit(2);
 }
 const BASE = `http://localhost:${port}`;
@@ -176,7 +190,9 @@ function agreementOf(m) {
 async function main() {
   // R4: r6g6 + b (bundle) + w (wasm) + r (rows) or p (progressive)
   const wordsSuffix = words === 'rows' ? 'r' : words === 'progressive' ? 'p' : '';
-  const suffix = layers ? '-layers' : text ? '-text' : generation === 'r6-g6' ? `-r6g6${bundle ? 'b' : ''}${wasmBackend ? 'w' : ''}${wordsSuffix}`
+  // R5: q = q8 with f16 activations, qf = q8 with f32 activations, d after either = q8=decode, i = q8=int8
+  const q8Suffix = precision === 'q8' ? (q8f32 ? 'qf' : 'q') + (q8decode ? 'd' : q8int8 ? 'i' : '') : '';
+  const suffix = layers ? '-layers' : text ? '-text' : generation === 'r6-g6' ? `-r6g6${bundle ? 'b' : ''}${wasmBackend ? 'w' : ''}${wordsSuffix}${q8Suffix}`
     : wordsVal ? `-words-${words}` : '';
   const runId = `k28-parity-${slug}-${precision}-${commit}${suffix}-${Date.now()}`;
   appendRun(runId);
@@ -188,7 +204,7 @@ async function main() {
     page.on('console', (m) => {
       if (m.type() === 'error') console.log('[page]', m.text());
     });
-    await page.goto(`${BASE}/bench/k28-parity.html?model=${slug}&precision=${precision}${layers ? '&layers=1' : ''}${text ? '&text=1' : ''}${bundle ? '&bundle=1' : ''}${wasmBackend ? '&backend=wasm' : ''}${wordsVal ? `&words=${words}` : ''}`);
+    await page.goto(`${BASE}/bench/k28-parity.html?model=${slug}&precision=${precision}${layers ? '&layers=1' : ''}${text ? '&text=1' : ''}${bundle ? '&bundle=1' : ''}${wasmBackend ? '&backend=wasm' : ''}${wordsVal ? `&words=${words}` : ''}${q8f32 ? '&act=f32' : ''}${q8decode ? '&q8=decode' : ''}${q8int8 ? '&q8=int8' : ''}`);
     const t0 = Date.now();
     while (Date.now() - t0 < 1800000) {
       const done = await page.evaluate(() => window.khK28ParityResult?.done ?? false);

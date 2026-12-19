@@ -11,6 +11,7 @@ override H: u32 = 12u;
 override D: u32 = 64u;
 override SCALE: f32 = 0.125;
 override ROWS: u32 = 128u;   // B * L
+override KVH: u32 = 0u;      // 0 = MHA (H)
 
 @group(0) @binding(0) var<storage, read> qkv: array<vec4<{{F}}>>;
 @group(0) @binding(1) var<storage, read> kinfo: array<u32>; // first, last valid key per sequence
@@ -33,7 +34,9 @@ fn main(
   let kbase = (row0 / L) * L;
   let tileRow = lid.y * 4u;
   let D4 = D / 4u;
-  let row4 = 3u * H * D4;
+  let kvh = select(KVH, H, KVH == 0u);
+  let kh = h / (H / kvh);
+  let row4 = (H + 2u * kvh) * D4;
   // A key tile outside the valid keys of the sequence is never read (attsoftmax skips masked
   // keys): skip it.
   if (tid == 0u) {
@@ -55,7 +58,7 @@ fn main(
     var m: array<vec4<{{F}}>, 4>;
     for (var q = 0u; q < 4u; q += 1u) {
       let j = j0 + ng * 4u + q;
-      m[q] = select(vec4<{{F}}>(0.0), qkv[(kbase + j) * row4 + (H + h) * D4 + t4 + kv], j < L);
+      m[q] = select(vec4<{{F}}>(0.0), qkv[(kbase + j) * row4 + (H + kh) * D4 + t4 + kv], j < L);
     }
     for (var e = 0u; e < 4u; e += 1u) {
       sw[(kv * 4u + e) * 16u + ng] = vec4<{{F}}>(m[0][e], m[1][e], m[2][e], m[3][e]);

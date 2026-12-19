@@ -2,7 +2,7 @@
 // (bench/kbench.ts) drives any engine through this interface with the same loop:
 // warm-up, measured window, output log, parity afterwards. R9 attaches more engines here.
 
-export type Way = 'webgpu-f16' | 'webgpu-f32' | 'wasm';
+export type Way = 'webgpu-f16' | 'webgpu-f32' | 'wasm' | 'webgpu-q8' | 'webgpu-q8f32' | 'wasm-q8' | 'webgpu-q8dec' | 'webgpu-q8int8';
 
 export interface LoadSpec {
   model: string;                          // K28.8 slug, e.g. sentence-transformers__all-MiniLM-L6-v2

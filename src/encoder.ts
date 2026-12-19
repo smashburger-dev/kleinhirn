@@ -24,7 +24,10 @@ declare const __KH_BUILD_ID__: string;
 
 export interface EncoderLoadOptions {
   manifestUrl: string;
-  precision?: 'auto' | 'f16' | 'f32';
+  // 'q4'/'q8' (v2/R5): quantized sibling manifest beside .../f16/ or .../f32/ URL.
+  precision?: 'auto' | 'q4' | 'q8' | 'f16' | 'f32';
+  // q4/q8 only: false runs f32 activations; default f16 where the adapter has shader-f16.
+  f16Activations?: boolean;
   // Bucket lengths (rows per sequence). Default [128, 512].
   buckets?: number[];
   // 'minimum' requests only the WebGPU spec-required limits.
@@ -34,7 +37,9 @@ export interface EncoderLoadOptions {
   // largest bucket.
   maxLength?: number;
   // 'webgpu' (default) or 'wasm': the plan executor of src/wasm/plan.ts in a worker, f32
-  // manifest (an .../f16/... URL maps to its f32 sibling), R2.
+  // manifest (an .../f16/... URL maps to its f32 sibling), R2. precision 'q8' on 'wasm' reads the
+  // q8 sibling (R5), f32 activations. 'auto' on 'wasm' reads the q8 sibling when the f32 manifest
+  // recommends it (R5), else f32.
   backend?: 'webgpu' | 'wasm';
   // Threads of the WASM path (R8): 'auto' is the core count, at most 8; more than one needs a cross-origin
   // isolated page (SharedArrayBuffer), else the path runs one thread and info() says why.
@@ -46,6 +51,14 @@ export interface EncoderLoadOptions {
   wasmSplit?: { rb?: number; cb?: number; qb?: number; minWork?: number };
   // Batch plans on the threaded WASM path (R8 hc9, default false: slower than single rows).
   wasmBatchPlans?: boolean;
+  // q8 on the WASM path (R5 W2): 'int8' (default) keeps the int8 weights in the arena; 'decode'
+  // stores them as f32 decoded at load (W1). A test switch: both give the same bits.
+  wasmQ8?: 'int8' | 'decode';
+  // q8 on WebGPU (R5): 'decode' (default) decodes the int8 matrices once at load into the storage
+  // type, so the f16 or f32 kernels run (call time and GPU memory of f16, download of q8, the same
+  // bits as 'int8'); 'int8' keeps the int8 weights on the GPU and the q8 kernels decode them per call
+  // (about half the GPU weight memory, 5 to 20 % slower calls, R5_WORKORDER G8/G9).
+  webgpuQ8?: 'int8' | 'decode';
   // Word table (R4 Festlegung 5): 'full' (default) downloads words.bin; 'rows' fetches the rows of
   // each input over Range; 'progressive' does rows, then downloads words.bin whole in the background.
   words?: WordsMode;
@@ -156,7 +169,12 @@ export class EncoderModel {
   private tokenizerError: string | null = null;
   private precisionNote: string | undefined;
   private wordsMode: WordsMode = 'full';
-  private recommendedPrecision: 'f32' | undefined;
+  private recommendedPrecision: 'f32' | 'q8' | undefined;
+  private quantScheme: string | undefined;
+  // R5: the tensors stored as int8 (a q8 manifest); undefined for f16 and f32 plans.
+  private q8Names: ReadonlySet<string> | undefined;
+  private q4Names: ReadonlySet<string> | undefined;
+  private decisionPlans = new Map<string, PlanRunner>();
   private labels: string[] = [];
   private textMaxLength = 0;
 
@@ -166,7 +184,9 @@ export class EncoderModel {
     readonly spec: ModelSpec,
     readonly head: HeadSpec,
     readonly task: string,
-    readonly precision: 'f16' | 'f32',
+    readonly precision: 'q4' | 'q8' | 'f16' | 'f32',
+    // the storage format of the plan's activations (f16 or f32); equal to precision unless quantized
+    readonly activations: 'f16' | 'f32',
   ) {}
 
   // deps.wasmTransport: the executor host of the WASM path without a worker (Node parity run).
@@ -182,7 +202,10 @@ export class EncoderModel {
     const url = wasm ? f32ManifestUrl(options.manifestUrl) : options.manifestUrl;
     const manifestPromise = fetchManifest(url);
     const kh = wasm ? undefined : await getDevice(preferF16, options.limits !== 'default');
-    const resolved = await resolveManifest(url, wasm ? 'f32' : options.precision, await manifestPromise);
+    // the WASM path reads the f32 manifest; 'auto' follows its recommendation to the q8 sibling, 'q8'
+    // asks for it (R5 W1), 'f32' keeps it
+    const requested = await manifestPromise;
+    const resolved = await resolveManifest(url, wasm ? options.precision ?? 'auto' : options.precision, requested);
     const manifest = resolved.manifest;
     const manifestUrl = resolved.url;
     const manifestMs = performance.now() - tMf;
@@ -191,27 +214,44 @@ export class EncoderModel {
     }
     // Every tensor of a kleinhirn-weights-2 manifest has the manifest's dtype. Version 3 names it
     // in the words table. A legacy manifest has no words entry: its first tensor is the word
-    // table in all rows (ModernBERT has no layers.0.qkv).
-    const dtype = manifest.words?.dtype ?? manifest.tensors[0]?.dtype ?? 'f32';
+    // table in all rows (ModernBERT has no layers.0.qkv). A q8 manifest is 'q8' for its matmuls;
+    // its other tensors and the word table are f16.
+    const dtype = manifest.quant?.scheme === 'q4-g32' ? 'q4'
+      : manifest.quant ? 'q8'
+      : manifest.words?.dtype ?? manifest.tensors[0]?.dtype ?? 'f32';
+    const isQuant = dtype === 'q4' || dtype === 'q8';
     if (kh && dtype === 'f16' && !kh.hasF16) {
       throw new Error('f16 manifest but adapter lacks shader-f16; use the f32 manifest');
     }
-    if (wasm && dtype !== 'f32') throw new Error(`the WASM path needs an f32 manifest, ${manifestUrl} holds ${dtype}`);
+    if (wasm && dtype !== 'f32' && !isQuant) throw new Error(`the WASM path needs an f32, q8 or q4 manifest, ${manifestUrl} holds ${dtype}`);
     if (options.precision && options.precision !== 'auto' && options.precision !== dtype) {
       throw new Error(`precision ${options.precision} requested but manifest is ${dtype}`);
     }
+    // R5/v2: q8/q4 run f16 activations where the adapter has shader-f16, unless f16Activations is false.
+    const activations = isQuant
+      ? options.f16Activations !== false && kh?.hasF16 ? 'f16' : 'f32'
+      : dtype as 'f16' | 'f32';
     const base = manifestUrl.slice(0, manifestUrl.lastIndexOf('/') + 1);
     const tokenizerPromise = manifest.tokenizer ? fetchTokenizer(base + manifest.tokenizer) : undefined;
     const loaded = await loadBackend(manifestUrl, manifest, kh, deps.wasmTransport, { build: options.wasmBuild, threads: options.threads, split: options.wasmSplit,
-      batchPlans: options.wasmBatchPlans }, options.words);
+      batchPlans: options.wasmBatchPlans, q8: options.wasmQ8 }, options.words, isQuant && activations === 'f32',
+      dtype !== 'q4' && options.webgpuQ8 !== 'int8');
     const { backend, words } = loaded;
     const spec = manifest.spec as ModelSpec;
     const model = new EncoderModel(
       backend, words, spec, manifest.head as unknown as HeadSpec,
-      manifest.task ?? '', dtype as 'f16' | 'f32');
+      manifest.task ?? '', dtype as 'q4' | 'q8' | 'f16' | 'f32', activations);
+    if (dtype === 'q8') {
+      model.q8Names = new Set(manifest.tensors.filter((t) => t.dtype === 'q8').map((t) => t.name));
+      model.quantScheme = manifest.quant?.scheme;
+    } else if (dtype === 'q4') {
+      model.q4Names = new Set(manifest.tensors.filter((t) => t.dtype === 'q4').map((t) => t.name));
+      model.quantScheme = manifest.quant?.scheme;
+    }
     model.precisionNote = resolved.note;
     model.wordsMode = options.words ?? 'full';
-    model.recommendedPrecision = manifest.recommendedPrecision;
+    // the recommendation of the manifest that was asked for (on 'wasm' the f32 one, whose q8 sibling may load)
+    model.recommendedPrecision = requested.recommendedPrecision;
     const tok = await tokenizerPromise;
     if (tok?.error !== undefined) model.tokenizerError = tok.error;
     else if (tok) model.tokenizer = tok.tokenizer as JsonTokenizer;
@@ -243,9 +283,9 @@ export class EncoderModel {
     return model;
   }
 
-  private planFor(length: number, batch: number): Plan {
-    return buildPlan(this.spec, this.head, {
-      length, batch, markers: 0, f16: this.precision === 'f16' });
+  private planFor(length: number, batch: number, headOverride?: HeadSpec): Plan {
+    return buildPlan(this.spec, headOverride ?? this.head, {
+      length, batch, markers: 0, f16: this.activations === 'f16', q8: this.q8Names, q4: this.q4Names });
   }
 
   private makePlan(length: number, batch: number): PlanRunner {
@@ -318,6 +358,7 @@ export class EncoderModel {
   private get cols(): number {
     const h = this.head;
     if (h.type === 'classify' || h.type === 'token') return h.classes;
+    if (h.type === 'decision') return h.candidates;
     if (h.type === 'embed') {
       let width = this.spec.hidden;
       for (const step of h.steps) if (step.op === 'dense') width = step.out;
@@ -372,6 +413,76 @@ export class EncoderModel {
       }
       return result;
     }));
+  }
+
+  /**
+   * Prefill-only decision mode on pre-tokenized input ids (sparse lm_head).
+   * Uploads only the requested candidate token embedding rows instead of the full vocabulary matrix.
+   */
+  async decideIds(
+    inputIds: number[],
+    candidateTokenIds: number[],
+    options: { bucket?: number } = {},
+  ): Promise<{ logits: Float32Array; probs: Float32Array; best: number; timing: Record<string, number> }> {
+    if (this.head.type !== 'decision') {
+      throw new Error(`decideIds requires a decision head, this model has ${this.head.type}`);
+    }
+    const seqLen = inputIds.length;
+    if (seqLen === 0) throw new Error('empty input');
+    if (candidateTokenIds.length === 0) throw new Error('empty candidate list');
+    this.checkPositions(seqLen);
+    const t0 = performance.now();
+    const basePlan = options.bucket === undefined ? this.pickBucket(seqLen) : this.plans.get(options.bucket);
+    if (!basePlan) throw new Error(`bucket ${options.bucket} not loaded`);
+    const needC = candidateTokenIds.length;
+    const planC = needC <= this.head.candidates ? this.head.candidates : needC;
+    let plan = basePlan;
+    if (planC !== this.head.candidates) {
+      const key = `${basePlan.length}:${planC}`;
+      let cached = this.decisionPlans.get(key);
+      if (!cached) {
+        const p = this.planFor(basePlan.length, 1, { ...this.head, candidates: planC });
+        this.backend.check(p);
+        cached = this.backend.runner(p);
+        this.decisionPlans.set(key, cached);
+      }
+      plan = cached;
+    }
+    const pending = ensureRows(this.words, [{ inputIds }, { inputIds: candidateTokenIds }]);
+    if (pending) await pending;
+    const tRun = performance.now();
+    const input: EncoderInput = { inputIds };
+    const logits = await this.enqueue(() => this.backend.call(() => {
+      const { mask, typeIds } = this.maskAndTypes([input], plan.length);
+      const width = this.spec.embeddingSize;
+      const cand: RowArray = this.activations === 'f16'
+        ? new Uint16Array(planC * width) : new Float32Array(planC * width);
+      for (let i = 0; i < needC; i += 1) {
+        this.words.copyRow(candidateTokenIds[i], cand, i * width);
+      }
+      plan.upload({ embeddings: this.wordRows([input], plan.length), mask, typeIds, candidates: cand });
+      plan.run(seqLen, false);
+    }, async () => {
+      const raw = await plan.readOutput();
+      const out = raw.slice(0, needC);
+      assertFinite(out, 'decision logits');
+      return out;
+    }));
+    const runMs = performance.now() - tRun;
+    const probs = new Float32Array(softmax(logits));
+    let best = 0;
+    for (let i = 1; i < probs.length; i += 1) if (probs[i] > probs[best]) best = i;
+    return { logits, probs, best, timing: { runMs, totalMs: performance.now() - t0 } };
+  }
+
+  /** Prefill-only decision mode on raw text using the model's tokenizer. */
+  async decide(
+    text: string,
+    candidateTokenIds: number[],
+    options: { bucket?: number } = {},
+  ): Promise<{ logits: Float32Array; probs: Float32Array; best: number; timing: Record<string, number> }> {
+    const enc = this.requireTokenizer().encode(text, null, { maxLength: this.textMaxLength });
+    return this.decideIds(enc.ids, candidateTokenIds, options);
   }
 
   // Lazily built batch plan for row stride and batch size B: the plan of the
@@ -583,6 +694,8 @@ export class EncoderModel {
   info(): Record<string, unknown> {
     return {
       precision: this.precision,
+      activations: this.activations,
+      ...(this.quantScheme ? { quant: this.quantScheme } : {}),
       ...(this.recommendedPrecision ? { recommendedPrecision: this.recommendedPrecision } : {}),
       ...(this.precisionNote ? { precisionNote: this.precisionNote } : {}),
       buildId: typeof __KH_BUILD_ID__ === 'string' ? __KH_BUILD_ID__ : 'dev',

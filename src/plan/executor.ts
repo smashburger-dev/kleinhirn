@@ -11,10 +11,15 @@
 import { MINIMUM_LIMITS } from '../device.ts';
 import { halfBitsToFloat32 } from '../half.ts';
 import { KERNELS, wgsl } from '../kernels/index.ts';
+import { withSubgroups } from '../kernels/subgroups.ts';
 import type { PlanRunner } from '../backend.ts';
+import { assertArenaValid, compileArena, planPinned } from './arena.ts';
+import type { MatmulPolicy } from './autotune.ts';
 import type { BufferDecl, Dim, KernelName, Op, Plan } from './ir.ts';
 
 export type ProfileGranularity = 'pass' | 'dispatch';
+
+export type Q8Kernel = (source: string, f16: boolean) => string;
 
 export interface DispatchTimestamps {
   querySet: GPUQuerySet;
@@ -29,6 +34,8 @@ export interface RunInput {
   typeIds?: Uint32Array<ArrayBuffer>;       // one u32 per row (absolute-position families)
   // Julia: type row per sequence (one entry per batch element in a batch).
   qtype?: number | number[];
+  // Prefill-only decision mode: dynamic candidate rows [C, H] (sparse lm_head).
+  candidates?: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>;
 }
 
 export interface EncodeOptions {
@@ -70,6 +77,12 @@ export class PlanExecutor implements PlanRunner {
   readonly length: number;
   readonly markers: number;
   readonly batch: number;
+  readonly arenaStats: {
+    logicalBytes: number;
+    physicalBytes: number;
+    logicalBuffers: number;
+    physicalBuffers: number;
+  };
   gpuBytes = 0;
 
   private buffers = new Map<string, GPUBuffer>();
@@ -81,16 +94,36 @@ export class PlanExecutor implements PlanRunner {
   private segments: PreparedSegment[] = [];
   private typeTable?: GPUBuffer;
   private typeRow?: GPUBuffer;
+  private useSubgroups: boolean;
+  private q4Kernel?: Q8Kernel;
+  private sgmKernel?: (f16: boolean) => string;
+  private sgmTile: [number, number];
+  private policy?: MatmulPolicy;
 
   constructor(
     private device: GPUDevice,
     private plan: Plan,
     private tensors: Map<string, GPUBuffer>,
+    // R5: the int8 kernel variant; loaded by the backend only for q8 manifests.
+    private q8Kernel?: Q8Kernel,
+    opts?: {
+      arena?: boolean;
+      subgroups?: boolean;
+      q4Kernel?: Q8Kernel;
+      sgmKernel?: (f16: boolean) => string;
+      sgmTile?: [number, number];
+      policy?: MatmulPolicy;
+    },
   ) {
     this.length = plan.length;
     this.markers = plan.markers;
     this.batch = plan.batch;
-    this.buildBuffers();
+    this.useSubgroups = opts?.subgroups === true;
+    this.q4Kernel = opts?.q4Kernel;
+    this.sgmKernel = opts?.sgmKernel;
+    this.sgmTile = opts?.sgmTile ?? [32, 32];
+    this.policy = opts?.policy;
+    this.arenaStats = this.buildBuffers(opts?.arena !== false);
     this.buildSegments();
     if (plan.rowSelect) {
       this.typeTable = this.resolve(plan.rowSelect.table);
@@ -115,29 +148,73 @@ export class PlanExecutor implements PlanRunner {
     return b;
   }
 
-  private buildBuffers(): void {
-    for (const d of this.plan.buffers) {
-      const b = this.track(
-        this.device.createBuffer({ size: d.bytes, usage: USAGE[d.usage]() }), d.bytes);
-      this.buffers.set(d.id, b);
-      if (d.init) this.device.queue.writeBuffer(b, 0, d.init as GPUAllowSharedBufferSource);
+  private buildBuffers(useArena: boolean): PlanExecutor['arenaStats'] {
+    let logicalBytes = 0;
+    let physicalBytes = 0;
+    let physicalBuffers = 0;
+    if (useArena) {
+      const allOps = this.plan.segments.flatMap((s) => s.ops);
+      const arena = compileArena(allOps, this.plan.buffers, planPinned(this.plan));
+      assertArenaValid(allOps, arena);
+      for (const slot of arena.slots) {
+        const b = this.track(
+          this.device.createBuffer({ size: slot.bytes, usage: USAGE[slot.usage]() }), slot.bytes);
+        for (const member of slot.members) this.buffers.set(member, b);
+      }
+      for (const d of this.plan.buffers) {
+        if (d.init) this.device.queue.writeBuffer(this.buffers.get(d.id)!, 0, d.init as GPUAllowSharedBufferSource);
+      }
+      logicalBytes = arena.logicalBytes;
+      physicalBytes = arena.physicalBytes;
+      physicalBuffers = arena.slots.length;
+    } else {
+      for (const d of this.plan.buffers) {
+        const b = this.track(
+          this.device.createBuffer({ size: d.bytes, usage: USAGE[d.usage]() }), d.bytes);
+        this.buffers.set(d.id, b);
+        if (d.init) this.device.queue.writeBuffer(b, 0, d.init as GPUAllowSharedBufferSource);
+        logicalBytes += d.bytes;
+        physicalBytes += d.bytes;
+      }
+      physicalBuffers = this.plan.buffers.length;
     }
     const bytes = this.plan.output.bytes;
     this.staging = this.track(this.device.createBuffer({
       size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), bytes);
+    return {
+      logicalBytes,
+      physicalBytes,
+      logicalBuffers: this.plan.buffers.length,
+      physicalBuffers,
+    };
   }
 
   private buildSegments(): void {
     const pipes = new Map<string, GPUComputePipeline>();
-    const pipeFor = (op: Pick<Op, 'kernel' | 'constants'>): GPUComputePipeline => {
-      const key = `${op.kernel}|${constantsKey(op.constants)}`;
+    const pipeFor = (op: Pick<Op, 'kernel' | 'constants' | 'q8' | 'q4'>): GPUComputePipeline => {
+      const useSgm = !op.q8 && !op.q4 && op.kernel === 'mmtile'
+        && !!this.sgmKernel && (this.policy ? this.policy.useSgm : true);
+      const key = `${op.kernel}|${constantsKey(op.constants)}${op.q8 ? '|q8' : op.q4 ? '|q4' : ''}${useSgm ? '|sgm' : ''}`;
       let p = pipes.get(key);
       if (!p) {
+        const source = KERNELS[op.kernel as KernelName];
+        let code: string;
+        if (op.q4) {
+          if (!this.q4Kernel) throw new Error(`plan op ${op.kernel} is q4 but no q4Kernel was given`);
+          code = this.q4Kernel(source, this.plan.f16);
+        } else if (op.q8) {
+          if (!this.q8Kernel) throw new Error(`plan op ${op.kernel} is q8 but no q8Kernel was given`);
+          code = this.q8Kernel(source, this.plan.f16);
+        } else if (useSgm) {
+          code = this.sgmKernel!(this.plan.f16);
+        } else {
+          code = wgsl(source, this.plan.f16);
+        }
+        if (this.useSubgroups && !useSgm) code = withSubgroups(op.kernel as KernelName, code);
         p = this.device.createComputePipeline({
           layout: 'auto',
           compute: {
-            module: this.device.createShaderModule({
-              code: wgsl(KERNELS[op.kernel as KernelName], this.plan.f16) }),
+            module: this.device.createShaderModule({ code }),
             entryPoint: 'main',
             constants: op.constants,
           },
@@ -154,11 +231,19 @@ export class PlanExecutor implements PlanRunner {
     });
     const prepare = (op: Op): Prepared => {
       const pipeline = pipeFor(op);
+      const useSgm = !op.q8 && !op.q4 && op.kernel === 'mmtile'
+        && !!this.sgmKernel && (this.policy ? this.policy.useSgm : true);
+      const [sbm, sbn] = this.sgmTile;
+      const rowsDim: Dim = sbm === 16 ? 'rows16' : 'rows32';
+      const dispatch: [Dim, Dim] = useSgm ? [Math.ceil(op.constants.N / sbn), rowsDim] : op.dispatch;
       return {
-        pipeline, bindGroup: groupFor(pipeline, op), dispatch: op.dispatch, name: op.name,
+        pipeline, bindGroup: groupFor(pipeline, op), dispatch, name: op.name,
         alts: (op.alts ?? []).map((a) => {
-          const p = pipeFor({ kernel: a.kernel, constants: op.constants });
-          return { pipeline: p, bindGroup: groupFor(p, op), dispatch: a.dispatch, maxRows: a.maxRows };
+          const p = pipeFor({ kernel: a.kernel, constants: op.constants, q8: op.q8, q4: op.q4 });
+          const maxRows = this.policy && op.kernel === 'mmtile'
+            ? (a.kernel === 'mmtile8' ? this.policy.maxRowsTile8 : a.kernel === 'mmtile16' ? this.policy.maxRowsTile16 : a.maxRows)
+            : a.maxRows;
+          return { pipeline: p, bindGroup: groupFor(p, op), dispatch: a.dispatch, maxRows };
         }),
       };
     };
@@ -365,7 +450,10 @@ export class PlanExecutor implements PlanRunner {
   upload(input: RunInput): void {
     this.qtype = input.qtype;
     const i = this.plan.inputs;
-    this.device.queue.writeBuffer(this.resolve(i.embeddings), 0, input.embeddings);
+    // R5: a q8 manifest keeps its word table in f16; an f32 plan takes the rows as f32 (exact).
+    const emb = !this.plan.f16 && input.embeddings instanceof Uint16Array
+      ? halfBitsToFloat32(input.embeddings) : input.embeddings;
+    this.device.queue.writeBuffer(this.resolve(i.embeddings), 0, emb);
     this.device.queue.writeBuffer(this.resolve(i.mask), 0, input.mask);
     if (this.plan.buffers.some((b) => b.id === 'kinfo')) {
       // First and last valid key of every sequence (K27): attention kernels skip tiles outside.
@@ -390,6 +478,22 @@ export class PlanExecutor implements PlanRunner {
       if (!input.typeIds) throw new Error('plan needs typeIds');
       this.device.queue.writeBuffer(this.resolve(i.typeIds), 0, input.typeIds);
     }
+    if (i.candidates) {
+      if (!input.candidates) throw new Error('plan needs candidates');
+      const cand = !this.plan.f16 && input.candidates instanceof Uint16Array
+        ? halfBitsToFloat32(input.candidates) : input.candidates;
+      this.device.queue.writeBuffer(this.resolve(i.candidates), 0, cand);
+    }
+  }
+
+  // The output's storage bytes as they are (rows * cols elements of the plan's storage type, R5
+  // stage 3b: the positions of a q8 manifest are stored in the storage type of the plan).
+  async readOutputRaw(): Promise<ArrayBuffer> {
+    const o = this.plan.output;
+    await this.staging.mapAsync(GPUMapMode.READ);
+    const raw = this.staging.getMappedRange().slice(0, o.rows * o.cols * (this.plan.f16 ? 2 : 4));
+    this.staging.unmap();
+    return raw;
   }
 
   // The output as f32: rows * cols values. A 'storage' output of an f16 plan

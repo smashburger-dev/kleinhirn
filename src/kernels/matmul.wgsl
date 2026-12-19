@@ -7,9 +7,9 @@ override K: u32 = 1u;
 override ACT: u32 = 0u;
 
 @group(0) @binding(0) var<storage, read> a: array<{{F}}>;
-@group(0) @binding(1) var<storage, read> w: array<{{F}}>;
+{{WDECLS}}
 @group(0) @binding(2) var<storage, read> bias: array<{{F}}>;
-@group(0) @binding(3) var<storage, read_write> c: array<{{F}}>;
+@group(0) @binding(3) var<storage, read_write> c: array<{{F}}>;{{WSDECL}}
 
 var<workgroup> ta: array<f32, 256>;
 var<workgroup> tw: array<f32, 256>;
@@ -43,7 +43,7 @@ fn main(
     let ai = t + lid.x;
     let wi = t + lid.y;
     ta[lid.y * 16u + lid.x] = select(0.0, f32(a[row * K + ai]), row < M && ai < K);
-    tw[lid.y * 16u + lid.x] = select(0.0, f32(w[col * K + wi]), col < N && wi < K);
+    tw[lid.y * 16u + lid.x] = select(0.0, {{WLOADS}}, col < N && wi < K);
     workgroupBarrier();
     for (var k = 0u; k < 16u; k += 1u) {
       acc += ta[lid.y * 16u + k] * tw[k * 16u + lid.x];

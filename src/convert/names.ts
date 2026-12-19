@@ -61,7 +61,7 @@ const KNOWN_UNUSED = [
 // consumed first, so only the rest lands here).
 const MODERNBERT_UNUSED = [/^decoder\./, /^head\./, /^classifier\./];
 
-type Row = 'bert' | 'roberta' | 'distilbert' | 'deberta' | 'modernbert';
+type Row = 'bert' | 'roberta' | 'distilbert' | 'deberta' | 'modernbert' | 'neobert' | 'eurobert' | 'qwen3';
 const rowOf = (family: ModelSpec['family']): Row => {
   switch (family) {
     case 'bert': case 'electra': return 'bert';
@@ -69,7 +69,10 @@ const rowOf = (family: ModelSpec['family']): Row => {
     case 'distilbert': return 'distilbert';
     case 'deberta-v2': return 'deberta';
     case 'modernbert': return 'modernbert';
-    default: throw new Error(`names table covers bert, electra, roberta, xlm-roberta, distilbert, deberta-v2, modernbert, not ${family}`);
+    case 'neobert': return 'neobert';
+    case 'eurobert': return 'eurobert';
+    case 'qwen3': return 'qwen3';
+    default: throw new Error(`names table covers bert, electra, roberta, xlm-roberta, distilbert, deberta-v2, modernbert, neobert, eurobert, qwen3, not ${family}`);
   }
 };
 
@@ -79,17 +82,24 @@ const PREFIXES: Record<Row, string[]> = {
   distilbert: ['distilbert.', ''],
   deberta: ['deberta.', ''],
   modernbert: ['model.', ''],
+  neobert: ['model.', ''],
+  eurobert: ['model.', ''],
+  qwen3: ['model.', ''],
 };
 // Checkpoint name of the word embedding table per row (after the prefix).
 const WORD_TABLE: Record<Row, string> = {
   bert: 'embeddings.word_embeddings.weight', roberta: 'embeddings.word_embeddings.weight',
   distilbert: 'embeddings.word_embeddings.weight', deberta: 'embeddings.word_embeddings.weight',
   modernbert: 'embeddings.tok_embeddings.weight',
+  neobert: 'encoder.weight',
+  eurobert: 'embed_tokens.weight',
+  qwen3: 'embed_tokens.weight',
 };
 
 // The encoder prefix is decided once from the word embedding table.
 export function detectPrefix(names: string[], row: Row = 'bert'): string {
-  const found = PREFIXES[row].filter((p) => names.includes(`${p}${WORD_TABLE[row]}`));
+  const candidates = row === 'neobert' ? [WORD_TABLE.neobert, 'embed_tokens.weight'] : [WORD_TABLE[row]];
+  const found = PREFIXES[row].filter((p) => candidates.some((w) => names.includes(`${p}${w}`)));
   if (found.length !== 1) {
     throw new Error(`cannot detect the encoder prefix: word_embeddings.weight under [${found.join(', ')}]`);
   }
@@ -180,11 +190,12 @@ export function planNames(
     norm('final_norm', p('final_norm'));
   };
 
-  add('embeddings.word.weight', [p(WORD_TABLE[row])], [spec.vocab, E]);
+  const wordKey = row === 'neobert' && !have.has(p(WORD_TABLE.neobert)) ? 'embed_tokens.weight' : WORD_TABLE[row];
+  add('embeddings.word.weight', [p(wordKey)], [spec.vocab, E]);
   const positionShape = [spec.embed.maxPositions, E];
   const positionName = p('embeddings.position_embeddings.weight');
   if (spec.embed.positions !== 'absolute') {
-    // DeBERTa with relative attention and ModernBERT carry no position table.
+    // DeBERTa with relative attention, ModernBERT, NeoBERT, EuroBERT, and Qwen3 carry no position table.
   } else if (spec.embed.sinusoidal && !have.has(positionName)) {
     tensors.push({ name: 'embeddings.position.weight', sources: [], shape: positionShape,
       generate: 'sinusoidal' });
@@ -195,8 +206,62 @@ export function planNames(
     add('embeddings.type.weight', [p('embeddings.token_type_embeddings.weight')],
       [spec.embed.typeVocab, E]);
   }
+  const addLlamaStyle = (): void => {
+    const kvh = spec.attention.kvHeads ?? spec.heads;
+    const qDim = spec.heads * spec.headDim;
+    const kvDim = kvh * spec.headDim;
+    for (let l = 0; l < spec.layers; l += 1) {
+      const b = p(`layers.${l}`);
+      add(`layers.${l}.attn_norm.weight`, [`${b}.input_layernorm.weight`], [H]);
+      add(`layers.${l}.wqkv.weight`, [
+        `${b}.self_attn.q_proj.weight`,
+        `${b}.self_attn.k_proj.weight`,
+        `${b}.self_attn.v_proj.weight`,
+      ], [qDim + 2 * kvDim, H]);
+      if (spec.attention.bias) {
+        add(`layers.${l}.wqkv.bias`, [
+          `${b}.self_attn.q_proj.bias`,
+          `${b}.self_attn.k_proj.bias`,
+          `${b}.self_attn.v_proj.bias`,
+        ], [qDim + 2 * kvDim]);
+      }
+      if (spec.attention.qkNorm) {
+        add(`layers.${l}.q_norm.weight`, [`${b}.self_attn.q_norm.weight`], [spec.headDim]);
+        add(`layers.${l}.k_norm.weight`, [`${b}.self_attn.k_norm.weight`], [spec.headDim]);
+      }
+      pair(`layers.${l}.attn_out`, `${b}.self_attn.o_proj`, H, qDim, undefined, spec.attention.bias);
+      add(`layers.${l}.mlp_norm.weight`, [`${b}.post_attention_layernorm.weight`], [H]);
+      add(`layers.${l}.mlp_in.weight`, [
+        `${b}.mlp.gate_proj.weight`,
+        `${b}.mlp.up_proj.weight`,
+      ], [2 * I, H]);
+      if (spec.ffn.bias) {
+        add(`layers.${l}.mlp_in.bias`, [`${b}.mlp.gate_proj.bias`, `${b}.mlp.up_proj.bias`], [2 * I]);
+      }
+      pair(`layers.${l}.mlp_out`, `${b}.mlp.down_proj`, H, I, undefined, spec.ffn.bias);
+    }
+    if (spec.block.finalNorm) add('final_norm.weight', [p('norm.weight')], [H]);
+  };
+  const addNeobert = (): void => {
+    const layerPrefix = have.has(p('layers.0.qkv.weight')) ? 'layers' : 'transformer_encoder';
+    for (let l = 0; l < spec.layers; l += 1) {
+      const b = p(`${layerPrefix}.${l}`);
+      add(`layers.${l}.attn_norm.weight`, [`${b}.attention_norm.weight`], [H]);
+      add(`layers.${l}.wqkv.weight`, [`${b}.qkv.weight`], [3 * H, H]);
+      add(`layers.${l}.attn_out.weight`, [`${b}.wo.weight`], [H, H]);
+      add(`layers.${l}.mlp_norm.weight`, [`${b}.ffn_norm.weight`], [H]);
+      add(`layers.${l}.mlp_in.weight`, [`${b}.ffn.w12.weight`], [2 * I, H]);
+      add(`layers.${l}.mlp_out.weight`, [`${b}.ffn.w3.weight`], [H, I]);
+    }
+    if (spec.block.finalNorm) add('final_norm.weight', [p('layer_norm.weight')], [H]);
+  };
+  const isModernPreNorm = row === 'modernbert' || row === 'neobert' || row === 'eurobert' || row === 'qwen3';
   if (row === 'modernbert') {
     addModernbert();
+  } else if (row === 'neobert') {
+    addNeobert();
+  } else if (row === 'eurobert' || row === 'qwen3') {
+    addLlamaStyle();
   } else {
     add('embeddings.LayerNorm.weight', [p('embeddings.LayerNorm.weight')], [E]);
     add('embeddings.LayerNorm.bias', [p('embeddings.LayerNorm.bias')], [E]);
@@ -211,7 +276,7 @@ export function planNames(
     add('conv.ln.bias', [p('encoder.conv.LayerNorm.bias')], [H]);
   }
 
-  for (let l = 0; l < spec.layers && row !== 'modernbert'; l += 1) {
+  for (let l = 0; l < spec.layers && !isModernPreNorm; l += 1) {
     if (row === 'distilbert') {
       const b = p(`transformer.layer.${l}`);
       add(`layers.${l}.qkv.weight`,
@@ -273,6 +338,8 @@ export function planNames(
       if (step.name !== `head.${key}`) throw new Error(`Dense step ${step.name} is not head.${key}`);
       pair(step.name, 'linear', step.out, step.in, key, step.bias);
     });
+  } else if (head.type === 'decision') {
+    // Sparse lm_head: candidate rows are supplied dynamically at call time.
   } else {
     throw new Error(`names table has no head type ${head.type}`);
   }

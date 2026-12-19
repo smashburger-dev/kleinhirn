@@ -1,0 +1,1 @@
+f32({{F}}(q8b(w[(col * K + wi) >> 2u], (col * K + wi) & 3u) * q8s(col * ((K + 31u) / 32u) + wi / 32u)))

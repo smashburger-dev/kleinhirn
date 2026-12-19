@@ -30,6 +30,7 @@ export const WORKGROUP_BYTES: Record<KernelName, (length: number, c: Record<stri
   attsoftmax: () => 256,           // red[64]
   attsoftrel: () => 256,           // red[64]
   embln: (_, c) => 4 * c.N + 256,  // xs[N] + red[64]
+  flash2: () => 12808,             // sa[256] + sw[256] vec4 (f32) + sp[1024] + sred[128] + keyFirst, keyLast
   gather: () => 0,
   geglu: () => 0,
   im2col: () => 0,
@@ -41,7 +42,10 @@ export const WORKGROUP_BYTES: Record<KernelName, (length: number, c: Record<stri
   mmtile: () => 12288,
   mmtile16: () => 6144,            // sa[128] + sw[256] vec4<f32> (f32 plans; f16 half)
   mmtile8: () => 5120,             // sa[64] + sw[256] vec4<f32> (f32 plans; f16 half)             // sa[256] + sw[512] vec4<f32> (f32 plans; f16 half)
+  mmvec: () => 512,                // red[128] f32
   pool: () => 0,
+  qknorm: () => 256,               // red[64]
+  rmsnorm: (_, c) => 4 * c.N + 256, // xs[N] + red[64]
   rope: () => 0,
 };
 

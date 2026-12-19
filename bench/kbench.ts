@@ -3,7 +3,7 @@
 //
 // Query:
 //   mode=env                         WebGPU, shader-f16, isolation, timer step; no model
-//   engine=kleinhirn|ort  model=<slug>  task=<task>  way=webgpu-f16|webgpu-f32|wasm
+//   engine=kleinhirn|ort  model=<slug>  task=<task>  way=webgpu-f16|webgpu-f32|wasm|webgpu-q8|webgpu-q8f32|wasm-q8
 //   khpost=<url>                     post stage and result there (bench/kbench/post.ts, firefox-reg)
 //   len=128|512|real                 full length (inputs of K28.8) or the 200 golden cases
 //   n=<measured calls>  warmup=<calls>  block=auto|1|10  acc=0 (skip the parity pass)
@@ -124,8 +124,9 @@ async function main(): Promise<void> {
       return;
     }
     const task = p.get('task') ?? '';
-    const warmup = Number(p.get('warmup') ?? (way === 'wasm' ? '5' : '20'));
-    const n = Number(p.get('n') ?? (way === 'wasm' ? '50' : '100'));
+    const wasmWay = way.startsWith('wasm');
+    const warmup = Number(p.get('warmup') ?? (wasmWay ? '5' : '20'));
+    const n = Number(p.get('n') ?? (wasmWay ? '50' : '100'));
     const blockParam = p.get('block') ?? 'auto';
     const block = blockParam === 'auto' ? (result.block as number) : Number(blockParam);
     result.n = n; result.warmup = warmup; result.block = block;

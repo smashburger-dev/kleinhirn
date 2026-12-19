@@ -5,10 +5,12 @@
 // and gets the output back.
 
 import type { Backend, LoadedBackend, PlanRunner } from './backend.ts';
+import { halfBitsToFloat32 } from './half.ts';
 import type { RunInput } from './plan/executor.ts';
 import type { Plan } from './plan/ir.ts';
+import type { ModelSpec } from './plan/spec.ts';
 import type { ThreadSplit, WasmBuild } from './plan/wasm.ts';
-import type { HostReply, HostRequest } from './wasm-plan-host.ts';
+import type { HostReply, HostRequest, Q8Storage } from './wasm-plan-host.ts';
 import type { FetchedShards, LoadedWords, Manifest } from './weights.ts';
 
 export interface Transport {
@@ -65,7 +67,9 @@ class WorkerRunner implements PlanRunner {
   }
 
   upload(input: RunInput): void {
-    this.input = input;
+    // R5: a q8 manifest keeps its word table in f16; the WASM plan takes f32 rows (exact conversion).
+    this.input = input.embeddings instanceof Uint16Array
+      ? { ...input, embeddings: halfBitsToFloat32(input.embeddings) } : input;
   }
 
   run(seqLen: number, capture = false): void {
@@ -109,6 +113,8 @@ export interface WasmOptions {
   // batch plans with threads (R8 hc9, default false): measured slower than rows one by one on the
   // bucket plan with 8 threads (FINDINGS §57), which computes only the real rows
   batchPlans?: boolean;
+  // q8 manifests (R5): int8 in the arena (default) or f32 decoded at load (the W1 reference)
+  q8?: Q8Storage;
 }
 
 class WasmBackend implements Backend {
@@ -163,7 +169,7 @@ class WasmBackend implements Backend {
 
   info(): Record<string, unknown> {
     return { backend: 'wasm', threads: this.threads, ...(this.threadNote ? { threadNote: this.threadNote } : {}),
-      wasmBuild: this.build, wasmMemoryBytes: this.memoryBytes };
+      wasmBuild: this.build, wasmMemoryBytes: this.memoryBytes, wasmWeightBytes: this.weightBytes };
   }
 
   dispose(): void {
@@ -180,9 +186,13 @@ export async function loadWasm(
 ): Promise<LoadedBackend> {
   const tUp = performance.now();
   const backend = new WasmBackend(transport);
+  // R5 stage 3b: a q8 DeBERTa manifest computes pos_query and pos_key at load (f32 path only)
+  const positions = manifest.quant?.positions === 'load'
+    ? (await import('./plan/positions.ts')).positionPlans(manifest.spec as ModelSpec, false, new Set(manifest.tensors.filter((t) => t.dtype === 'q8').map((t) => t.name)))
+    : undefined;
   const init = await backend.request(
     { type: 'init', shards: fetched.shardBytes, tensors: manifest.tensors.filter((t) => !t.keepOnCpu),
-      build: options.build, threads: options.threads, split: options.split },
+      build: options.build, threads: options.threads, split: options.split, q8: options.q8, positions },
     fetched.shardBytes);
   backend.build = init.build;
   backend.threads = init.threads ?? 1;

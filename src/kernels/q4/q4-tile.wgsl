@@ -1,0 +1,1 @@
+q4dec(w[wr * (K4 >> 1u) + ((t4 + kv) >> 1u)], (t4 + kv) & 1u, ss[ng * 4u + q])

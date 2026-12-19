@@ -4,7 +4,7 @@
 // same bucket (bit compare). Minimum limits, buckets [128, 512]. A WebGPU
 // validation error ends the run: without the listener a wrong plan silently
 // returns zeros.
-// Query: ?model=<slug>&precision=f32|f16[&layers=1|&text=1]
+// Query: ?model=<slug>&precision=f32|f16|q8[&layers=1|&text=1][&act=f32 with q8]
 // text=1 (K28.3): the same golden cases through the text methods. Every
 // runIds / runIdsBatch call the methods make is recorded and compared with
 // the golden ids (input mismatch) and, bit for bit, with the same call on the
@@ -51,6 +51,7 @@ interface Result {
   stage: string;
   model?: string;
   precision?: string;
+  activations?: string; // R5: f16 or f32 activations of the run (info().activations)
   task?: string;
   info?: unknown;
   adapterInfo?: unknown;
@@ -343,13 +344,20 @@ async function main(): Promise<void> {
     const wasm = params.get('backend') === 'wasm';
     // R4: words=rows|progressive loads the word rows over Range; info().words reports the mode
     const words = params.get('words') as 'rows' | 'progressive' | null;
+    // R5: act=f32 runs a q8 manifest with f32 activations (f16Activations false)
+    const act = params.get('act');
+    // R5: q8=decode|int8 sets webgpuQ8; absent: the library default (decode)
+    const q8 = params.get('q8');
     const enc = await EncoderModel.load({
-      manifestUrl: `${dir}/${precision}/manifest.json`, precision: precision as 'f16' | 'f32',
+      manifestUrl: `${dir}/${precision}/manifest.json`, precision: precision as 'q8' | 'f16' | 'f32',
       buckets: [128, 512], limits: 'minimum', ...(wasm ? { backend: 'wasm' as const } : {}),
       ...(words ? { words } : {}),
+      ...(act === 'f32' ? { f16Activations: false } : {}),
+      ...(q8 === 'decode' || q8 === 'int8' ? { webgpuQ8: q8 } : {}),
     }) as SrcEncoderModel;
     checkErrors();
     result.info = enc.info();
+    result.activations = (result.info as { activations?: string }).activations;
     // 'auto' followed recommendedPrecision of the f16 manifest (deepvk/USER2-base) and ran f32.
     const ran = enc.info().precision;
     if (ran !== precision) throw new Error(`asked for ${precision}, the engine runs ${String(ran)}`);

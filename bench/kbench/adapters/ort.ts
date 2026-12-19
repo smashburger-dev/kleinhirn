@@ -4,6 +4,7 @@
 //   graph     std | opt              graph type of the K28.8 winner
 //   dynamic   one graph with a dynamic sequence axis, run at the real length without padding
 //   threads   wasm only: 1 or a number (numThreads)
+// R5 wasm-q8 runs the int8 graphs (<Lx>-<graph>-q8.onnx, quantize_dynamic per channel) on the wasm provider.
 // Fixed graphs: one session per bucket, the input is padded to the smallest bucket that fits
 // (pad id of the model, mask 0 on padding). Graph files: models/k28/<slug>/k28.8/onnx/
 // L<bucket>-<graph>-<f16|f32>.onnx, dynamic Ldyn-<graph>-<f16|f32>.onnx.
@@ -40,13 +41,13 @@ export class OrtEngine implements BenchEngine {
   async load(spec: LoadSpec): Promise<LoadInfo> {
     this.spec = spec;
     const o = spec.options;
-    const wasm = spec.way === 'wasm';
+    const wasm = spec.way.startsWith('wasm');
     const build = wasm ? 'jsep' : String(o.build ?? 'webgpu');
     const capture = !wasm && o.capture === true;
     const dynamic = o.dynamic === true;
     if (capture && dynamic) throw new Error('graph capture needs fixed shapes');
     const graph = String(o.graph ?? 'std');
-    const prec = spec.way === 'webgpu-f16' ? 'f16' : 'f32';
+    const prec = spec.way === 'webgpu-f16' ? 'f16' : spec.way.includes('q8') ? 'q8' : 'f32';
     this.padId = Number(o.padId ?? 0);
     this.ort = await importBuild(build);
     const ort = this.ort;
@@ -138,8 +139,8 @@ export class OrtEngine implements BenchEngine {
   info(): EngineInfo {
     const o = this.spec?.options ?? {};
     return {
-      name: this.name, version: this.ort?.env.versions?.web ?? '', build: this.spec?.way === 'wasm' ? 'jsep' : String(o.build ?? ''),
-      config: { ...o, threads: this.spec?.way === 'wasm' ? this.threads : null, way: this.spec?.way },
+      name: this.name, version: this.ort?.env.versions?.web ?? '', build: this.spec?.way.startsWith('wasm') ? 'jsep' : String(o.build ?? ''),
+      config: { ...o, threads: this.spec?.way.startsWith('wasm') ? this.threads : null, way: this.spec?.way },
       gpuBytes: null, adapter: this.adapter,
     };
   }

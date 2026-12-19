@@ -11,9 +11,9 @@ override K: u32 = 32u;
 override ACT: u32 = 0u;
 
 @group(0) @binding(0) var<storage, read> a: array<vec4<{{F}}>>;
-@group(0) @binding(1) var<storage, read> w: array<vec4<{{F}}>>;
+{{WDECL}}
 @group(0) @binding(2) var<storage, read> bias: array<{{F}}>;
-@group(0) @binding(3) var<storage, read_write> c: array<{{F}}>;
+@group(0) @binding(3) var<storage, read_write> c: array<{{F}}>;{{WSDECL}}
 
 var<workgroup> sa: array<vec4<{{F}}>, 128>;
 var<workgroup> sw: array<vec4<{{F}}>, 256>;
@@ -57,7 +57,7 @@ fn main(
       var m: array<vec4<{{F}}>, 4>;
       for (var q = 0u; q < 4u; q += 1u) {
         let wr = col0 + ng * 4u + q;
-        m[q] = select(vec4<{{F}}>(0.0), w[wr * K4 + t4 + kv], wr < N);
+        m[q] = select(vec4<{{F}}>(0.0), {{WLOAD}}, wr < N);
       }
       for (var e = 0u; e < 4u; e += 1u) {
         sw[(kv * 4u + e) * 8u + ng] = vec4<{{F}}>(m[0][e], m[1][e], m[2][e], m[3][e]);

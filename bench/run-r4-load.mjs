@@ -4,6 +4,8 @@
 //
 // Usage: node bench/run-r4-load.mjs [--models minilm,...] [--modes pre,full,rows,progressive]
 //        [--profiles local,50m,10m] [--reps n] [--port p] [--base <worktree>] [--tag t] [--calls n] [--warm n]
+//        [--precision f16|f32|q8] [--q8f32] [--q8decode|--q8int8]   (R5: q8 weights; --q8f32 keeps f32 activations;
+//        --q8decode sets webgpuQ8 'decode' (label q8dec), --q8int8 'int8' (label q8int8); neither: the library default)
 //        node bench/run-r4-load.mjs --summary [--tag t]
 // Modes: pre serves the pre-R4 worktree (--base, default ../kleinhirn-r4-base at adac8a0) and loads
 // without the words option; full, rows and progressive serve this worktree with words=<mode>.
@@ -45,6 +47,19 @@ const REPS = Number(arg('--reps', 3));
 const CALLS = Number(arg('--calls', 20));
 const WARM = Number(arg('--warm', 0)); // rounds over the same cases with every row in memory (G6)
 const PRECISION = arg('--precision', 'f16');
+// R5 (Festlegung 11): --precision q8 loads the int8 weights; --q8f32 keeps f32 activations (f16Activations false).
+// Results and state keys carry the label, so f16 results are not overwritten.
+const Q8F32 = args.includes('--q8f32');
+if (Q8F32 && PRECISION !== 'q8') throw new Error('--q8f32 needs --precision q8');
+// R5: --q8decode (webgpuQ8 'decode') needs q8; its label gets the suffix dec (q8dec, q8f32dec)
+const Q8DEC = args.includes('--q8decode');
+if (Q8DEC && PRECISION !== 'q8') throw new Error('--q8decode needs --precision q8');
+// R5: --q8int8 (webgpuQ8 'int8') needs q8; its label gets the suffix int8 (q8int8, q8f32int8)
+const Q8INT8 = args.includes('--q8int8');
+if (Q8INT8 && PRECISION !== 'q8') throw new Error('--q8int8 needs --precision q8');
+if (Q8DEC && Q8INT8) throw new Error('--q8decode and --q8int8 are exclusive');
+const LABEL = (Q8F32 ? 'q8f32' : PRECISION) + (Q8DEC ? 'dec' : Q8INT8 ? 'int8' : '');
+const RUN = LABEL === 'f16' ? TAG : `${TAG}-${LABEL}`;
 const BASE = resolve(arg('--base', join(ROOT, '..', 'kleinhirn-r4-base')));
 const MODES = list('--modes', ALL_MODES);
 const PROFILE_KEYS = list('--profiles', Object.keys(PROFILES));
@@ -123,21 +138,21 @@ function modeServe(mode) {
 }
 
 async function runOne({ model, mode, profile, rep, state }) {
-  const key = `${TAG}|${model.slug}|${mode}|${profile}|${rep}`;
-  const file = join(RESULTS, `${TAG}-r4-load-${model.slug}-${mode}-${profile}-r${rep}.json`);
+  const key = `${RUN}|${model.slug}|${mode}|${profile}|${rep}`;
+  const file = join(RESULTS, `${RUN}-r4-load-${model.slug}-${mode}-${profile}-r${rep}.json`);
   if (state.runs[key] && existsSync(file)) { console.log(`skip ${key} (done)`); return; }
 
   const { dir, port } = modeServe(mode);
   const commit = git(dir);
-  const runId = `${TAG}-r4-load-${model.short}-${mode}-${profile}-r${rep}`;
+  const runId = `${RUN}-r4-load-${model.short}-${mode}-${profile}-r${rep}`;
   const change = `r4-load-${mode}-${profile}`;
   const words = mode === 'pre' ? null : mode;
-  const url = `http://localhost:${port}/bench/r4-load.html?model=${model.slug}&precision=${PRECISION}&calls=${CALLS}&warm=${WARM}`
-    + (words ? `&words=${words}` : '');
+  const url = `http://localhost:${port}/bench/r4-load.html?model=${model.slug}&precision=${PRECISION}${Q8F32 ? '&f16Activations=0' : ''}&calls=${CALLS}&warm=${WARM}`
+    + (words ? `&words=${words}` : '') + (Q8DEC ? '&q8=decode' : Q8INT8 ? '&q8=int8' : '');
 
   await checkEnvironment(ctx);
   const env = { loadStart: Number(loadavg()[0].toFixed(2)) };
-  appendRun(runId, { change, commit, engine: 'kleinhirn', model: model.slug, precision: PRECISION, browser: 'chromium', note: `load bench ${mode} ${profile}` });
+  appendRun(runId, { change, commit, engine: 'kleinhirn', model: model.slug, precision: LABEL, browser: 'chromium', note: `load bench ${mode} ${profile}` });
 
   let doc;
   const browser = await chromium.launch({ headless: false });
@@ -162,7 +177,7 @@ async function runOne({ model, mode, profile, rep, state }) {
 
   const bytes = doc.result?.bytes;
   const meta = {
-    date: new Date().toISOString(), tag: TAG, model: model.slug, short: model.short, mode, profile, rep, precision: PRECISION,
+    date: new Date().toISOString(), tag: RUN, model: model.slug, short: model.short, mode, profile, rep, precision: LABEL,
     commit, serve: dir, url, calls: CALLS, warm: WARM, env, throttle: PROFILES[profile], ...doc,
   };
   const rel = relFile(file);
@@ -194,7 +209,7 @@ function summary() {
   const state = readJson(STATE_FILE, { runs: {} });
   const groups = new Map();
   for (const [key, entry] of Object.entries(state.runs)) {
-    if (!key.startsWith(`${TAG}|`) || entry.error) continue;
+    if (!key.startsWith(`${RUN}|`) || entry.error) continue;
     const [, slug, mode, profile] = key.split('|');
     const doc = readJson(join(ROOT, entry.file), null);
     if (!doc?.result) continue;
@@ -223,13 +238,13 @@ function summary() {
   }
   rows.sort((a, b) => a.model.localeCompare(b.model) || a.profile.localeCompare(b.profile) || a.mode.localeCompare(b.mode));
   const head = '| model | mode | profile | reps | ttfr ms | load ms | first call ms | call median ms | call max ms | warm median ms | MB models | MB engine | tokenizer ms | words (mode, rows, requests, bytes) |';
-  const md = [`# R4 load bench, tag ${TAG}`, '', head, `|${'---|'.repeat(14)}`];
+  const md = [`# R4 load bench, tag ${RUN}`, '', head, `|${'---|'.repeat(14)}`];
   for (const r of rows) {
     md.push(`| ${r.model} | ${r.mode} | ${r.profile} | ${r.reps} | ${r1(r.ttfrMs)} | ${r1(r.loadMs)} | ${r1(r.firstCallMs)} | ${r1(r.callMedianMs)} | ${r1(r.callMaxMs)} | ${r.warmMedianMs === null ? "-" : r.warmMedianMs.toFixed(2)} | ${r.mbModels === null ? '-' : r.mbModels.toFixed(2)} | ${r.mbEngine === null ? '-' : r.mbEngine.toFixed(2)} | ${r1(r.tokenizerMs)} | ${r.words.mode}, ${r.words.rows}, ${r.words.requests}, ${r.words.bytes} |`);
   }
   md.push('', 'ttfr, load, first call: median of reps. Call median and max: pooled over all reps of the cell. MB: decimal, from Resource Timing.');
-  writeJsonAtomic(join(RESULTS, `${TAG}-r4-load-summary.json`), rows);
-  const mdFile = join(RESULTS, `${TAG}-r4-load-summary.md`);
+  writeJsonAtomic(join(RESULTS, `${RUN}-r4-load-summary.json`), rows);
+  const mdFile = join(RESULTS, `${RUN}-r4-load-summary.md`);
   writeFileSync(`${mdFile}.tmp`, `${md.join('\n')}\n`);
   renameSync(`${mdFile}.tmp`, mdFile);
   console.log(md.join('\n'));

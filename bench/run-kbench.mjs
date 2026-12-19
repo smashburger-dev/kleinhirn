@@ -1,14 +1,15 @@
 // R1 runner (docs/R1_WORKORDER.md): the kleinhirn bench table, kleinhirn against ONNX Runtime Web
 // in its best setting per browser and way, on one Vite server with cross-origin isolation.
 //
-// Usage: node bench/run-kbench.mjs <probe|control|screen|table|mem|summary|--all>
+// Usage: node bench/run-kbench.mjs <probe|control|screen|table|mem|summary|preflight|--all>
 //        [--browsers chromium,webkit,firefox,safari] [--ways f16,f32,wasm]
 //        [--models minilm,roberta-base,mminilm,distilbert,deberta-v3-base,granite]
 //        [--lengths 128,512,real] [--engines kleinhirn,ort]
 // Stages in order of --all: probe (what starts per browser), control (Festlegung 12, Chromium f16
 // full length against FINDINGS §43, hard stop above 5 %), screen (ORT best setting, writes
 // data/kbench/ort-best.json), table (kleinhirn and ORT per cell, alternating order), mem (memory
-// peak per cell, Chromium and Firefox), summary (bench/results/r1-table.json and r1-table.md).
+// peak per cell, Chromium and Firefox), summary (bench/results/r1-table.json and r1-table.md; with q8 ways
+// or another tag: <tag>-table.json and .md).
 //
 // Every run: a fresh browser, the 1-minute load below 4 at the start (wait up to 30 minutes, then
 // pause: exit 3), no foreign bench process, one runs.tsv line before the run (change r1-probe,
@@ -29,8 +30,27 @@
 // WASM cells (R8, docs/R8_WORKORDER.md Festlegung 1): sample kind ab, parity per run from the
 // outputs against the CPU f32 reference (no golden pass on the page), --threads <n|auto> for the
 // new build and --threads-ref <n> for dist-ref/; committed engine files only.
+// R5 (docs/R5_WORKORDER.md Festlegung 11): --ways q8 (webgpu-q8, webgpu-q8f32) and wasm-q8 are not in the
+// default ways. Their ORT cell is the f16 resp. f32 ORT cell (webgpu-q8) or the ORT-wasm int8 graph (wasm-q8).
+// Run with KBENCH_TAG=r5, the table stage skips ORT for the WebGPU q8 ways.
+// R5 hill climb (docs/R5_HILLCLIMB.md, gate G8): stage wayab compares two ways of kleinhirn per cell, ABAB in one
+// session (order flips with the cell index), engine kleinhirn only. --pair <wayA>,<wayB> takes the short way names
+// (f16, q8, wasm, wasm-q8, or the full names); default webgpu-f16,webgpu-q8. A WASM way takes no real-length cell.
+// Result <tag>-wayab.json with per-cell rows, per-browser geometric mean, worst cell and cells over 3 %.
 // KBENCH_TAG (default r1) prefixes run ids, result files and the runs.tsv change.
-// Exit codes: 3 pause (load or foreign processes), 4 control missed 5 %, 5 kleinhirn parity.
+// Stage preflight (not in --all): one short kleinhirn page per browser route before a long table
+// (Messprotokoll, Vorab-Check). An automation failure is retried once; the second in a row stops the
+// stage. Firefox routing (R8 Festlegung 9): WASM ways of firefox run in firefox-reg (the regular Firefox),
+// never in Playwright-Firefox; assertBrowserForWay refuses the rest. Rules: docs/MESSPROTOKOLL.md.
+// Exit codes: 3 pause (load or foreign processes), 4 control missed 5 %, 5 kleinhirn parity,
+// 6 automation failed twice in a row, or preflight failed, 7 standard profile violated (Messprotokoll, Standardprofil:
+// no cross-origin isolation without KBENCH_NO_COI=1 and a nocoi tag, ORT setting off data/kbench/ort-best.json
+// in table, mem and preflight, a page not isolated, or a requeue target that exists).
+// kleinhirn-WASM in table, mem and preflight runs with --threads auto unless a count is named; a count goes into
+// the state key (|t<n>). The summary lists cells whose reported threads differ (threadWarnings).
+// Stage requeue (no Vite, no browser): KBENCH_TAG=<tag> run-kbench.mjs requeue --to <tag2> moves the kleinhirn-WASM
+// records of the tag that are off the standard profile (threads, isolation) to <tag2>. The standard profile itself
+// lives in runner-lib PROFILE.
 
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -38,11 +58,12 @@ import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import {
-  BROWSERS, ENGINES, EXTRA_BROWSERS, MODELS, PauseError, RESULTS, ROOT, STATE_FILE, WAYS,
-  appendRun, blockForTimerStep, buildIdOnDisk, bundleBytes, cellKey, cellMatrix, checkEnvironment, checkServedBuild,
-  compareToReference, engineGzip, engineOrder, finishRun, geoChange, killStalePid, median, missingReason,
-  modelOf, openBrowser, parseFilters, parityVerdict, readJson, renderMarkdown, serveFrom, servedRoot, sh, sleep,
-  startVite, stopVite, summarizeTable, writeJsonAtomic,
+  ALL_WAYS, BROWSERS, ENGINES, EXTRA_BROWSERS, MODELS, ORT_OPPONENT, PROFILE, PauseError, Q8_WAYS, RESULTS, ROOT, STATE_FILE, WAYS,
+  appendRun, assertBrowserForWay, blockForTimerStep, browserFor, buildIdOnDisk, bundleBytes, cellKey, cellMatrix, checkEnvironment,
+  checkServedBuild, coiDeviation, compareToReference, engineGzip, engineOrder, finishRun, fullWay, geoChange, isQ8, isWasm, isolationRequired,
+  killStalePid, median, khThreads, missingReason, modelOf, noteAutomationFailure, noteAutomationSuccess, openBrowser, ortBestDeviation,
+  parseFilters, parityVerdict, preflightCells, preflightMissingFiles, requeueKeys, safariPids, sampleSizes, threadKeySuffix, threadsMismatch,
+  q8SimDelta, readJson, renderMarkdown, serveFrom, servedRoot, sh, sleep, startVite, stopVite, summarizeTable, writeJsonAtomic,
 } from './kbench/runner-lib.mjs';
 
 const BEST_FILE = join(ROOT, 'data/kbench/ort-best.json');
@@ -57,34 +78,18 @@ class AutomationError extends Error {}
 const ctx = { ownPids: new Set(), vite: null, base: null, commit: null };
 let state = readJson(STATE_FILE, {});
 state.runs ??= {};
-state.automation ??= {};
+// Automation failures count per process only (Messprotokoll). A count kept in state.json made every later
+// run skip all Safari cells with an old message after two failures on 14.10. 23:10; an old entry is dropped.
+delete state.automation;
+const automation = {};
 const save = () => { mkdirSync(join(ROOT, 'data/kbench'), { recursive: true }); writeJsonAtomic(STATE_FILE, state); };
 
 // ---------------------------------------------------------------- helpers
 
 const TAG = process.env.KBENCH_TAG ?? 'r1';
 const isKh = (engine) => engine.startsWith('kleinhirn');
-
-// KBENCH_FF_WASM=fast (R2, Noa 07.10.): Firefox-WASM cells with warmup 1 and n = 3 at full length,
-// 20 golden items at real length, no golden recomputation on the page (acc off) and the kleinhirn
-// outputs kept: tools/r2_bitcheck.ts compares them bit for bit with Chromium and Node.
-const FF_FAST = process.env.KBENCH_FF_WASM === 'fast';
-const ffFast = (c) => FF_FAST && c.browser === 'firefox' && c.way === 'wasm';
-
-const sampleSizes = (way, len, kind, browser = 'chromium') => {
-  const wasm = way === 'wasm';
-  const real = len === 'real';
-  // Firefox ORT-wasm is about 16 times slower than Chromium-wasm (r1-probe.json): shorter samples
-  // (Noa 05.10.): warmup 2, n = 10 at full length, the first 50 golden items at real length. The
-  // table marks these cells.
-  if (wasm && browser === 'firefox' && kind !== 'control') return FF_FAST ? { n: real ? 20 : 3, warmup: 1 } : { n: real ? 50 : 10, warmup: 2 };
-  if (kind === 'screen') return wasm ? { n: real ? 40 : 20, warmup: 3 } : { n: 100, warmup: 20 };
-  if (kind === 'mem') return wasm ? { n: real ? 40 : 10, warmup: 2 } : { n: real ? 60 : 40, warmup: 10 };
-  if (kind === 'control') return { n: 300, warmup: 20 };
-  // R8 step (Festlegung 1): Chromium n = 50, WebKit and the others n = 20, full length only
-  if (kind === 'ab' && wasm) return browser === 'chromium' ? { n: 50, warmup: 5 } : { n: 20, warmup: 3 };
-  return wasm ? { n: real ? 200 : 50, warmup: 5 } : { n: real ? 200 : 100, warmup: 20 };
-};
+// The state key suffix of a kleinhirn-WASM cell: none for auto (the standard), |t<n> for an explicit count.
+const khSuffix = (f, c, engine) => (engine === 'kleinhirn' && isWasm(c.way) ? threadKeySuffix(khThreads(f)) : '');
 
 const ortLabel = (c) => (c ? `${c.graph ?? 'std'}-${c.build ?? 'jsep'}-c${c.capture ? 1 : 0}${c.dynamic ? '-dyn' : ''}${c.threads !== undefined && c.threads !== null ? `-t${c.threads}` : ''}` : '');
 
@@ -111,7 +116,12 @@ function pageUrl(spec) {
   return `${ctx.base}/bench/kbench.html?${q}`;
 }
 
-const deltaSim = (slug) => readJson(join(ROOT, 'bench/results/k28-f16-sim', `${slug}.json`), {}).delta_sim ?? null;
+// The simulation delta of a way: the f16 simulation for the f16 and f32 ways (as before), the int8
+// simulation for the q8 ways (R5 Festlegung 11).
+const deltaSim = (slug, way = 'webgpu-f16') => (isQ8(way) ? q8SimDelta(slug, way)
+  : readJson(join(ROOT, 'bench/results/k28-f16-sim', `${slug}.json`), {}).delta_sim ?? null);
+// Memory keys: R4 and R5 runs carry their tag (the untagged ones hold R1 and R2)
+const memPrefix = (TAG.startsWith('r8') || TAG.startsWith('r4') || TAG.startsWith('r5')) ? `${TAG}-` : '';
 
 function saveOutputs(slug, runId, outputs) {
   const dir = join(ROOT, 'models/k28', slug, 'k28.8/outputs');
@@ -135,6 +145,7 @@ function startSampler() {
 
 // spec: { stage, browser, engine, slug, way, len, n, warmup, cfg, acc, mem, mode, tsv, note, keepOutputs }
 async function runPage(spec) {
+  if (spec.mode !== 'env') assertBrowserForWay(spec.browser, spec.way, spec.stage);
   const env = await checkEnvironment(ctx);
   const short = spec.mode === 'env' ? 'env' : modelOf(spec.slug).short.replace(/[^A-Za-z0-9-]/g, '');
   const runId = `${TAG}-${spec.stage}-${spec.browser}-${spec.mode === 'env' ? 'env' : spec.engine}-${short}-${spec.len ?? 'x'}-${spec.way ?? 'x'}${spec.cfg ? `-${ortLabel(spec.cfg)}` : ''}-${Date.now()}`;
@@ -178,14 +189,29 @@ async function runPage(spec) {
     const t0 = Date.now();
     const pollMs = spec.browser === 'safari' ? 2000 : 500;
     let st;
+    let hiddenSeen = false;
     while (Date.now() - t0 < 40 * 60000) {
       st = await drv.state();
+      if (spec.browser === 'safari' && st.vis === 'hidden') hiddenSeen = true;
       if (st.done) break;
       await sleep(pollMs);
     }
     if (!st?.done) return fail(`page timeout (${st?.stage})`);
     if (st.error) return fail(st.error);
+    // macOS throttles a hidden Safari: a run in that state is no measurement (night 14./15.10.)
+    if (hiddenSeen) {
+      const msg = 'safari: window hidden during the run (macOS throttles a hidden Safari; keep it in front, screen unlocked)';
+      fail(msg);
+      throw new AutomationError(msg);
+    }
     const result = await drv.result();
+    // Messprotokoll, Standardprofil: a page that is not cross-origin isolated is off the profile (exit 7).
+    // The probe reports what it finds, so it is exempt.
+    if (spec.mode !== 'env' && spec.stage !== 'probe' && isolationRequired(process.env) && result.crossOriginIsolated !== true) {
+      const msg = `${spec.browser} ${spec.way}: page not cross-origin isolated (standard profile)`;
+      if (spec.tsv !== false) finishRun(runId, { kept: 'error', note: msg.slice(0, 300) });
+      throw new StopError(7, msg);
+    }
     const memSamples = sampler ? sampler.samples.map((s) => s.bytes).filter(Number.isFinite) : [];
     const doc = { run_id: runId, change: `r1-${spec.stage}`, commit: ctx.commit, date: new Date().toISOString(), spec, browser: drv.label,
       loadStart: env.loadStart, loadWaitedSeconds: env.waitedSeconds, loadEnd: loadavg().map((v) => v.toFixed(2)).join(' '), ...result };
@@ -217,10 +243,10 @@ async function runPage(spec) {
     const gz = engineGzip(servedRoot(), spec.engine, result.engineFiles);
     let parity = { report: { accuracy: result.accuracy, vsCpuF32: vsRef } };
     if (isKh(spec.engine) && spec.acc !== false) {
-      parity = { ...parityVerdict(spec.way, modelOf(spec.slug).task, result.accuracy, vsRef, deltaSim(spec.slug), modelOf(spec.slug).normalized === true), accuracy: result.accuracy, vsCpuF32: vsRef };
+      parity = { ...parityVerdict(spec.way, modelOf(spec.slug).task, result.accuracy, vsRef, deltaSim(spec.slug, spec.way), modelOf(spec.slug).normalized === true), accuracy: result.accuracy, vsCpuF32: vsRef };
     } else if (isKh(spec.engine) && spec.parityFromRef) {
       // R8 ab: the verdict from the CPU f32 reference alone; no reference is a failure
-      const v = vsRef ? parityVerdict(spec.way, modelOf(spec.slug).task, {}, vsRef, deltaSim(spec.slug), modelOf(spec.slug).normalized === true)
+      const v = vsRef ? parityVerdict(spec.way, modelOf(spec.slug).task, {}, vsRef, deltaSim(spec.slug, spec.way), modelOf(spec.slug).normalized === true)
         : { pass: false, reasons: ['keine CPU-f32-Referenz'] };
       parity = { ...v, vsCpuF32: vsRef };
     }
@@ -229,7 +255,7 @@ async function runPage(spec) {
       medianMs: result.latency.medianMs, p95Ms: result.latency.p95Ms, block: result.block, n: result.n,
       downloadMb: result.download ? result.download.bytes / MB : null, loadMs: result.loadMs, gpuBytes: result.info?.gpuBytes ?? null,
       engineGzipB: gz.bytes, config: spec.engine === 'ort' ? { ...spec.cfg } : { precision: spec.way,
-        ...(spec.way === 'wasm' ? { threads: result.info?.config?.threads ?? null, threadNote: result.info?.config?.threadNote ?? null,
+        ...(isWasm(spec.way) ? { threads: result.info?.config?.threads ?? null, threadNote: result.info?.config?.threadNote ?? null,
           wasmBuild: result.info?.config?.wasmBuild ?? null } : {}) }, parity,
       timerStepMs: result.timerStepMs, isolated: result.crossOriginIsolated, loadStart: env.loadStart,
       peakMemMib: doc.mem?.peakMinusBaselineMb ?? null, memSamples: doc.mem?.samples ?? null, error: null,
@@ -252,33 +278,47 @@ async function runPage(spec) {
     return { ...run, doc };
   } finally {
     if (sampler) await sampler.stop();
-    if (drv) { try { await drv.close(); } catch { /* ignore */ } }
+    if (drv) { try { await drv.close(); } catch (e) { console.error(`close ${drv.label}: ${String(e?.message ?? e).slice(0, 200)}`); } }
   }
 }
 
-// Run with a state record: skip a finished key, count automation failures per browser (two = missing).
+// Run with a state record: skip a finished key. Automation failures per browser are counted in
+// `automation` of this process (noteAutomationFailure: two in a row mark the browser failed, a success clears them).
 async function recorded(key, spec) {
   const done = state.runs[key];
   if (done) return done;
-  const auto = state.automation[spec.browser];
-  if (auto?.failed) throw new AutomationError(auto.failed);
+  const auto = automation[spec.browser];
+  if (auto?.failed) throw new AutomationError(`${spec.browser} failed twice earlier in this run: ${auto.failed}`);
   let rec;
   try {
     rec = await runPage(spec);
   } catch (e) {
     if (!(e instanceof AutomationError)) throw e;
-    const a = (state.automation[spec.browser] ??= { fails: 0 });
-    a.fails += 1;
-    a.last = e.message;
-    if (a.fails >= 2) a.failed = e.message;
-    save();
+    noteAutomationFailure(automation, spec.browser, e.message);
     throw e;
   }
+  noteAutomationSuccess(automation, spec.browser);
   const slim = { ...rec };
   delete slim.doc;
   state.runs[key] = slim;
   save();
   return slim;
+}
+
+// Messprotokoll: an automation failure is retried once; the second in a row stops the stage with exit 6
+// instead of skipping cells (night 14./15.10.: 103 Safari cells skipped, the loop reported "done").
+async function recordedOrStop(key, spec) {
+  for (;;) {
+    try {
+      return await recorded(key, spec);
+    } catch (e) {
+      if (!(e instanceof AutomationError)) throw e;
+      if (automation[spec.browser]?.failed) {
+        throw new StopError(6, `${spec.browser}: automation failed twice in a row, stage stopped: ${e.message}`);
+      }
+      console.log(`retry ${key}: ${e.message}`);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- ORT configuration
@@ -423,13 +463,15 @@ async function stageScreen(f) {
   best.rule = 'winner: smallest screening median per browser, way, model; L512 takes the L128 winner (Chromium f16: the K28.8 winners); real length separately (bucketed graphs against the dynamic graph)';
   for (const browser of f.browsers) {
     const p = probeOf(browser);
-    for (const way of f.ways) {
+    // R5 q8 ways have no screening: their ORT cell reuses the setting of the ORT winner (ortCfgFor)
+    for (const way of f.ways.filter((w) => !isQ8(w))) {
+      if (browserFor(browser, way) !== browser) continue; // R8 Festlegung 9: screened as firefox-reg
       if (missingReason(browser, way, 'ort', p)) continue;
       for (const slug of f.models) {
         const type = graphType(slug);
         const short = modelOf(slug).short;
         const prefix = `${browser}|${way}|${slug}`;
-        const wasm = way === 'wasm';
+        const wasm = isWasm(way);
         // L128
         let w128 = null;
         if (f.lengths.some((l) => l === '128' || l === '512' || l === 'real')) {
@@ -483,7 +525,8 @@ async function stageScreen(f) {
 }
 
 function ortCfgFor(browser, way, slug, len) {
-  const c = ortBest().cells[`${browser}|${way}|${slug}|${len === 'real' ? 'real' : `L${len}`}`];
+  // R5: ORT-wasm with int8 graphs runs in the setting of the ORT WASM winner
+  const c = ortBest().cells[`${browser}|${way === 'wasm-q8' ? 'wasm' : way}|${slug}|${len === 'real' ? 'real' : `L${len}`}`];
   if (!c?.winner) return null;
   const { graph, build, capture, dynamic, threads } = c.winner;
   return { graph, build, capture: capture === true, ...(dynamic ? { dynamic: true } : {}), ...(threads !== undefined ? { threads } : {}) };
@@ -601,10 +644,9 @@ async function stageControlOld(f) {
 
 function runSpec(kind, c, engine) {
   const sz = sampleSizes(c.way, c.len, kind, c.browser);
-  const fast = kind === 'table' && ffFast(c);
-  const base = { stage: kind, browser: c.browser, engine, slug: c.slug, way: c.way, len: c.len, ...sz, acc: kind === 'table' && !fast,
+  const base = { stage: kind, browser: c.browser, engine, slug: c.slug, way: c.way, len: c.len, ...sz, acc: kind === 'table',
     ...(c.words && engine === 'kleinhirn' ? { words: c.words } : {}),
-    keepOutputs: kind === 'table' && (c.len !== 'real' || (fast && isKh(engine))), mem: kind === 'mem', ...(fast ? { note: 'ff-fast' } : {}) };
+    keepOutputs: kind === 'table' && c.len !== 'real', mem: kind === 'mem' };
   if (engine === 'ort') base.cfg = ortCfgFor(c.browser, c.way, c.slug, c.len);
   return base;
 }
@@ -628,22 +670,19 @@ async function stageTable(f) {
   let i = 0;
   for (const c of cells) {
     for (const engine of engineOrder(i).filter((e) => f.engines.includes(e))) {
+      // R5: the q8 WebGPU cells have no ORT run; their ORT cell is the f16 resp. f32 opponent (stage summary)
+      if (engine === 'ort' && ORT_OPPONENT[c.way]) continue;
       if (cellMissing(c, engine)) continue;
-      try {
-        // R8: --threads <n|auto> for kleinhirn-WASM
-        const kh = engine === 'kleinhirn' && c.way === 'wasm' && f.threads ? { threads: f.threads } : {};
-        const r = await recorded(`${TAG === 'r1' ? '' : `${TAG}-`}table|${cellKey(c)}|${engine}`, { ...runSpec('table', c, engine), ...kh });
-        // R2 (Festlegung 7): ORT-wasm once more with numThreads from --ort-threads, right after its best setting
-        if (engine === 'ort' && f.ortThreads && c.way === 'wasm') {
-          const spec = runSpec('table', c, 'ort');
-          await recorded(`${TAG === 'r1' ? '' : `${TAG}-`}table|${cellKey(c)}|ort-t${f.ortThreads}`, { ...spec, cfg: { ...spec.cfg, threads: f.ortThreads } });
-        }
-        if (engine === 'kleinhirn' && !r.error && r.parity && r.parity.pass === false) {
-          throw new StopError(5, `kleinhirn parity fails in ${cellKey(c)}: ${r.parity.reasons.join('; ')} (${r.file})`);
-        }
-      } catch (e) {
-        if (e instanceof AutomationError) { console.log(`skip ${cellKey(c)}: ${e.message}`); continue; }
-        throw e;
+      // kleinhirn-WASM threads: auto unless --threads names a count (Messprotokoll, R8 table with auto)
+      const kh = engine === 'kleinhirn' && isWasm(c.way) ? { threads: khThreads(f) } : {};
+      const r = await recordedOrStop(`${TAG === 'r1' ? '' : `${TAG}-`}table|${cellKey(c)}|${engine}${khSuffix(f, c, engine)}`, { ...runSpec('table', c, engine), ...kh });
+      // R2 (Festlegung 7): ORT-wasm once more with numThreads from --ort-threads, right after its best setting
+      if (engine === 'ort' && f.ortThreads && isWasm(c.way)) {
+        const spec = runSpec('table', c, 'ort');
+        await recordedOrStop(`${TAG === 'r1' ? '' : `${TAG}-`}table|${cellKey(c)}|ort-t${f.ortThreads}`, { ...spec, cfg: { ...spec.cfg, threads: f.ortThreads } });
+      }
+      if (engine === 'kleinhirn' && !r.error && r.parity && r.parity.pass === false) {
+        throw new StopError(5, `kleinhirn parity fails in ${cellKey(c)}: ${r.parity.reasons.join('; ')} (${r.file})`);
       }
     }
     i += 1;
@@ -657,36 +696,71 @@ async function stageMem(f) {
     for (const engine of ENGINES) {
       if (cellMissing(c, engine)) continue;
       if (c.browser !== 'chromium' && c.browser !== 'firefox') continue;
-      try {
-        // R8: tagged keys (the untagged ones hold R1/R2), --threads for kleinhirn-WASM
-        const kh = engine === 'kleinhirn' && c.way === 'wasm' && f.threads ? { threads: f.threads } : {};
-        await recorded(`${TAG.startsWith('r8') || TAG.startsWith('r4') ? `${TAG}-` : ''}mem|${cellKey(c)}|${engine}`, { ...runSpec('mem', c, engine), ...kh });
-      } catch (e) {
-        if (e instanceof AutomationError) { console.log(`skip ${cellKey(c)}: ${e.message}`); continue; }
-        throw e;
-      }
+      // R8: tagged keys (the untagged ones hold R1/R2); kleinhirn-WASM threads as in the table stage
+      const kh = engine === 'kleinhirn' && isWasm(c.way) ? { threads: khThreads(f) } : {};
+      await recordedOrStop(`${memPrefix}mem|${cellKey(c)}|${engine}${khSuffix(f, c, engine)}`, { ...runSpec('mem', c, engine), ...kh });
     }
   }
+}
+
+// ---------------------------------------------------------------- stage: preflight
+
+// Messprotokoll, Vorab-Check: one short kleinhirn page per browser route (Playwright-Firefox and
+// firefox-reg count as two) before a long table. Any failure, or a browser without a checkable cell,
+// stops with exit 6, and so do a missing dist/ or missing model data in the served worktree, and a
+// regular Safari that is already open when Safari is named (safaridriver failed next to it on 14.10.).
+async function stagePreflight(f) {
+  const cells = preflightCells(f, (c) => cellMissing(c, 'kleinhirn'));
+  const failed = preflightMissingFiles(servedRoot(), MODELS[0].slug);
+  if (failed.length) throw new StopError(6, `preflight failed before any browser:\n${failed.join('\n')}`);
+  const safari = cells.some((c) => c.browser === 'safari') ? safariPids() : [];
+  if (safari.length) failed.push(`safari: a Safari is already open (pid ${safari.join(' ')}); quit it before the run, safaridriver could not attach next to it on 14.10.`);
+  for (const c of cells) {
+    if (!c.way) { failed.push(`${c.browser}: no cell to check (${c.reasons.join('; ')})`); continue; }
+    try {
+      const threads = isWasm(c.way) ? { threads: khThreads(f) } : {};
+      const r = await runPage({ stage: 'preflight', browser: c.browser, engine: 'kleinhirn', slug: c.slug, way: c.way, len: '128', n: 3, warmup: 1, acc: false, ...threads });
+      const few = isWasm(c.way) && !r.error && isolationRequired(process.env) ? threadsMismatch(khThreads(f), r.config?.threads) : null;
+      if (r.error) failed.push(`${c.browser} ${c.way}: ${r.error}`);
+      else if (few) failed.push(`${c.browser} ${c.way}: kleinhirn-WASM threads ${few} (${r.config?.threadNote ?? 'no thread note'})`);
+      else if (isolationRequired(process.env) && r.isolated !== true) failed.push(`${c.browser} ${c.way}: page not cross-origin isolated (standard profile)`);
+      else console.log(`preflight ${c.browser} ${c.way}: ok (${r.browser}, median ${r.medianMs.toFixed(2)} ms)`);
+    } catch (e) {
+      if (!(e instanceof AutomationError)) throw e;
+      failed.push(`${c.browser} ${c.way}: ${e.message}`);
+    }
+  }
+  if (failed.length) throw new StopError(6, `preflight failed:\n${failed.join('\n')}`);
+  console.log(`preflight: ${cells.length} browser routes ok`);
 }
 
 // ---------------------------------------------------------------- stage: summary
 
 function stageSummary(f) {
-  const cells = cellMatrix({ ...f, browsers: BROWSERS, ways: WAYS });
-  const get = (c, engine) => state.runs[`table|${cellKey(c)}|${engine}`];
-  const memNote = (c) => (c.browser === 'chromium' || c.browser === 'firefox' ? 'nicht gemessen'
+  // R5: the q8 ways join the table when named (--ways q8 or wasm-q8). The ORT cell of a q8 WebGPU way
+  // is the ORT cell of its f16 resp. f32 opponent (ORT_OPPONENT); the table says so.
+  const cells = cellMatrix({ ...f, browsers: BROWSERS, ways: [...WAYS, ...Q8_WAYS.filter((w) => f.ways.includes(w))] });
+  const pre = TAG === 'r1' ? '' : `${TAG}-`;
+  const opp = (c, engine) => (engine === 'ort' && ORT_OPPONENT[c.way] ? { ...c, way: ORT_OPPONENT[c.way] } : c);
+  const get = (c, engine) => state.runs[`${pre}table|${cellKey(opp(c, engine))}|${engine}${khSuffix(f, c, engine)}`];
+  const memNote = (c) => (c.browser === 'chromium' || c.browser === 'firefox' || c.browser === 'firefox-reg' ? 'nicht gemessen'
     : c.browser === 'webkit' ? 'fehlt: WebKit-Prozesse (XPC) nicht eindeutig zuordenbar' : 'fehlt: Safari teilt Prozesse und Tabs mit anderen Fenstern');
   const mem = (c, engine) => {
-    const r = state.runs[`mem|${cellKey(c)}|${engine}`];
+    const r = state.runs[`${memPrefix}mem|${cellKey(opp(c, engine))}|${engine}${khSuffix(f, c, engine)}`];
     if (r && !r.error && typeof r.peakMemMib === 'number') return { peakMemMib: r.peakMemMib, memNote: null };
     return { peakMemMib: null, memNote: r?.error ? `fehlt: ${r.error.slice(0, 80)}` : memNote(c) };
   };
   const miss = (c, engine) => {
-    const auto = state.automation[c.browser]?.failed;
-    if (auto) return `fehlt: Automatisierung (${auto.slice(0, 120)})`;
-    return cellMissing(c, engine);
+    return cellMissing(opp(c, engine), engine);
   };
   const table = summarizeTable(cells, get, mem, miss);
+  // Messprotokoll: a kleinhirn-WASM cell that ran with other threads than asked (R5 table 14. to 16.10.:
+  // one thread everywhere, --threads auto was missing) is named in the log, the JSON and the table head.
+  // without isolation (KBENCH_NO_COI=1, nocoi tag) kleinhirn runs one thread by design
+  const threadWarnings = table.filter((r) => isolationRequired(process.env) && isWasm(r.way) && r.kleinhirn.status === 'ok')
+    .map((r) => { const m = threadsMismatch(khThreads(f), r.kleinhirn.config?.threads); return m ? `${cellKey(r)}: ${m}` : null; })
+    .filter(Boolean);
+  for (const w of threadWarnings) console.warn(`WARN threads ${w}`);
   const gz = { kleinhirn: bundleBytes().gzip9, ortByBuild: {} };
   for (const c of cells) {
     const r = get(c, 'ort');
@@ -698,10 +772,37 @@ function stageSummary(f) {
   const doc = { workorder: 'docs/R1_WORKORDER.md', date: new Date().toISOString(), commit: ctx.commit, gzipB: gz,
     cellsPerEngine: cells.length, ok: Object.fromEntries(ENGINES.map((e) => [e, table.filter((r) => r[e].status === 'ok').length])),
     probe: Object.fromEntries(Object.entries(probe.browsers).map(([b, p]) => [b, { label: p.label, webgpu: p.env?.webgpu, shaderF16: p.env?.adapter?.shaderF16, isolated: p.crossOriginIsolated, timerStepMs: p.timerStepMs, blockSize: p.blockSize, automationError: p.automationError ?? null }])),
-    table };
-  writeFileSync(join(RESULTS, 'r1-table.json'), JSON.stringify(doc, null, 1));
-  writeFileSync(join(RESULTS, 'r1-table.md'), renderMarkdown(table, meta));
+    threadWarnings, table };
+  // R5: a table with q8 ways goes to <tag>-table, the R1 table stays as it is
+  const base = TAG === 'r1' && !f.ways.some(isQ8) ? 'r1-table' : `${TAG}-table`;
+  writeFileSync(join(RESULTS, `${base}.json`), JSON.stringify(doc, null, 1));
+  const md = renderMarkdown(table, meta);
+  const warn = threadWarnings.length ? `Achtung: ${threadWarnings.length} kleinhirn-WASM-Zellen liefen nicht mit den verlangten Threads (${khThreads(f)}); Liste in \`threadWarnings\` von \`${base}.json\`.\n\n` : '';
+  writeFileSync(join(RESULTS, `${base}.md`), md.replace('\n\n', `\n\n${warn}`));
   console.log(`summary: ${cells.length} cells per engine, ok kleinhirn ${doc.ok.kleinhirn}, ORT ${doc.ok.ort}`);
+}
+
+// ---------------------------------------------------------------- stage: requeue (Messprotokoll, Standardprofil)
+
+// Moves the kleinhirn-WASM records of this tag that are off the standard profile (threads, isolation) to the tag
+// named by --to, so the table runs again under the profile. No Vite and no browser; a second call moves nothing.
+function stageRequeue(f, args) {
+  const to = args.includes('--to') ? args[args.indexOf('--to') + 1] : null;
+  if (!to) throw new Error('usage: KBENCH_TAG=<tag> run-kbench.mjs requeue --to <tag2> [--browsers ..] [--ways ..]');
+  const { moves, conflicts } = requeueKeys(state.runs, cellMatrix(f), TAG, to);
+  if (conflicts.length) throw new StopError(7, `requeue: ${conflicts.length} target entries exist, first ${conflicts[0]}`);
+  for (const [from, dest] of moves) {
+    state.runs[dest] = state.runs[from];
+    delete state.runs[from];
+  }
+  save();
+  if (!moves.length) { console.log('requeue: nothing off the profile'); return; }
+  const perBrowser = {};
+  for (const [from] of moves) {
+    const b = from.split('|')[1];
+    perBrowser[b] = (perBrowser[b] ?? 0) + 1;
+  }
+  console.log(`requeue: ${moves.length} kleinhirn-WASM entries ${TAG} -> ${to}: ${Object.entries(perBrowser).map(([b, n]) => `${b} ${n}`).join(', ')}`);
 }
 
 // ---------------------------------------------------------------- stage: wasm-probe (R2)
@@ -745,7 +846,7 @@ function stageWasmSummary(f) {
     if (!r) return { status: 'fehlt: nicht gelaufen' };
     if (r.error) return { status: `fehlt: ${r.error.slice(0, 160)}` };
     // R1/R2 memory passes have untagged keys, R8 ones carry the tag
-    const m = state.runs[`${TAG.startsWith('r8') || TAG.startsWith('r4') ? `${TAG}-` : ''}mem|${cellKey(c)}|${engine.startsWith('ort') ? 'ort' : engine}`];
+    const m = state.runs[`${memPrefix}mem|${cellKey(c)}|${engine.startsWith('ort') ? 'ort' : engine}`];
     return { status: 'ok', medianMs: r.medianMs, p95Ms: r.p95Ms, n: r.n, parity: r.parity ?? null, config: r.config ?? null,
       peakMemMib: m && !m.error && typeof m.peakMemMib === 'number' ? m.peakMemMib : null, file: r.file ?? null };
   };
@@ -813,8 +914,8 @@ function assertCommitted(stage) {
 
 async function stageAb(f) {
   const cells = cellMatrix(f);
-  if (cells.some((c) => c.way === 'wasm')) {
-    if (cells.some((c) => c.way === 'wasm' && c.len === 'real')) throw new Error('ab: WASM cells at full length only (R8 Festlegung 1)');
+  if (cells.some((c) => isWasm(c.way))) {
+    if (cells.some((c) => isWasm(c.way) && c.len === 'real')) throw new Error('ab: WASM cells at full length only (R8 Festlegung 1)');
     assertCommitted('ab');
   }
   const refFile = join(ROOT, 'dist-ref/REF');
@@ -823,7 +924,7 @@ async function stageAb(f) {
   for (const [i, c] of cells.entries()) {
     const order = i % 2 === 0 ? ['kleinhirn-ref', 'kleinhirn'] : ['kleinhirn', 'kleinhirn-ref'];
     const runs = { kleinhirn: [], 'kleinhirn-ref': [] };
-    const wasm = c.way === 'wasm';
+    const wasm = isWasm(c.way);
     for (const rep of [0, 1]) {
       for (const engine of order) {
         const spec = wasm
@@ -851,13 +952,63 @@ async function stageAb(f) {
     byBrowser[b] = { cells: rs.length, geoChange: geoChange(rs), worst: Math.max(...rs.map((r) => r.change)) };
     console.log(`ab ${b}: geometric mean ${(100 * byBrowser[b].geoChange).toFixed(2)} %, worst cell ${(100 * byBrowser[b].worst).toFixed(2)} %`);
   }
-  const doc = { workorder: cells.some((c) => c.way === 'wasm') ? 'docs/R8_WORKORDER.md' : 'docs/R2_WORKORDER.md', date: new Date().toISOString(), commit: ctx.commit,
+  const doc = { workorder: cells.some((c) => isWasm(c.way)) ? 'docs/R8_WORKORDER.md' : 'docs/R2_WORKORDER.md', date: new Date().toISOString(), commit: ctx.commit,
     ref: 'dist-ref/kleinhirn.js', refCommit: refInfo?.commit ?? null, refBuildId: readFileSync(join(ROOT, 'dist-ref/kleinhirn.js'), 'utf8').match(/buildId\s*:\s*["']([a-z0-9]+)["']/)?.[1] ?? null,
     newBuildId: buildIdOnDisk(), threads: f.threads ?? null, threadsRef: f.threadsRef ?? null, rows, byBrowser,
     worst: rows.reduce((w, r) => (r.change > w ? r.change : w), -Infinity),
     parityNew: rows.every((r) => r.parityNew) };
   writeFileSync(join(RESULTS, `${TAG}-ab.json`), JSON.stringify(doc, null, 1));
   console.log(`ab: ${rows.length} cells, worst ${(100 * doc.worst).toFixed(2)} %, parity new ${doc.parityNew}`);
+}
+
+// ---------------------------------------------------------------- stage: wayab (R5 gate G8)
+
+// R5 gate G8 (docs/R5_WORKORDER.md): kleinhirn with way A against way B per cell, ABAB per cell (odd cells BABA),
+// two runs per way, table sample. Cells come from the B way; the A cell is the same cell with way A.
+async function stageWayab(f, args) {
+  const pair = args.includes('--pair') ? args[args.indexOf('--pair') + 1] : 'webgpu-f16,webgpu-q8';
+  const [wayA, wayB] = pair.split(',').map(fullWay);
+  for (const w of [wayA, wayB]) if (!ALL_WAYS.includes(w)) throw new Error(`wayab: ${w} is none of ${ALL_WAYS.join(', ')}`);
+  if (wayA === wayB) throw new Error('wayab: --pair needs two different ways');
+  const cells = cellMatrix({ ...f, ways: [wayB] });
+  if ((isWasm(wayA) || isWasm(wayB)) && cells.some((c) => c.len === 'real')) throw new Error('wayab: WASM cells at full length only (the WASM sample kinds differ)');
+  const rows = [];
+  for (const [i, cB] of cells.entries()) {
+    const order = i % 2 === 0 ? [wayA, wayB] : [wayB, wayA];
+    const runs = { [wayA]: [], [wayB]: [] };
+    for (const rep of [0, 1]) {
+      for (const way of order) {
+        const cell = way === wayA ? { ...cB, way: wayA } : cB;
+        const r = await recorded(`${TAG}-wayab|${cellKey(cB)}|${way}|${rep}`, { ...runSpec('table', cell, 'kleinhirn'), stage: 'wayab' });
+        if (r.error) throw new Error(`wayab ${cellKey(cB)} ${way}: ${r.error}`);
+        runs[way].push(r);
+      }
+    }
+    const med = (rs) => median(rs.map((r) => r.medianMs));
+    const ok = (way) => (r) => (isWasm(way) ? r.parity?.pass === true : r.parity?.pass !== false);
+    const row = { cell: cellKey(cB), browser: cB.browser, short: modelOf(cB.slug).short, len: cB.len, wayA, wayB,
+      aMs: med(runs[wayA]), bMs: med(runs[wayB]),
+      parityA: runs[wayA].every(ok(wayA)), parityB: runs[wayB].every(ok(wayB)),
+      runIds: [...runs[wayA], ...runs[wayB]].map((r) => r.runId) };
+    row.change = row.bMs / row.aMs - 1;
+    rows.push(row);
+    console.log(`${row.cell}: A ${row.aMs.toFixed(2)} B ${row.bMs.toFixed(2)} ms (${(100 * row.change).toFixed(2)} %) parity ${row.parityA}/${row.parityB}`);
+  }
+  const byBrowser = {};
+  for (const b of [...new Set(rows.map((r) => r.browser))]) {
+    const rs = rows.filter((r) => r.browser === b);
+    // geoChange reads newMs / refMs: B is the new way, A the reference.
+    const worst = rs.reduce((w, r) => (r.change > w.change ? r : w));
+    byBrowser[b] = { cells: rs.length, geoChange: geoChange(rs.map((r) => ({ newMs: r.bMs, refMs: r.aMs }))),
+      worst: worst.change, worstCell: worst.cell, cellsOver3pct: rs.filter((r) => r.change > 0.03).map((r) => r.cell) };
+    console.log(`wayab ${b}: geometric mean ${(100 * byBrowser[b].geoChange).toFixed(2)} %, worst cell ${worst.cell} ${(100 * worst.change).toFixed(2)} %, over 3 %: ${byBrowser[b].cellsOver3pct.length}`);
+  }
+  const dirty = sh('git', ['-C', ROOT, 'status', '--porcelain', '--', 'src', 'bench/kbench', 'bench/kbench.ts', 'bench/run-kbench.mjs']) !== '';
+  const doc = { workorder: 'docs/R5_HILLCLIMB.md', date: new Date().toISOString(), commit: ctx.commit, buildId: buildIdOnDisk(),
+    pair: [wayA, wayB], dirty, rows, byBrowser,
+    worst: rows.reduce((w, r) => (r.change > w ? r.change : w), -Infinity) };
+  writeFileSync(join(RESULTS, `${TAG}-wayab.json`), JSON.stringify(doc, null, 1));
+  console.log(`wayab: ${rows.length} cells, worst ${(100 * doc.worst).toFixed(2)} %, dirty ${dirty}`);
 }
 
 // ---------------------------------------------------------------- stage: threads-search (R8 hc8)
@@ -872,7 +1023,7 @@ async function stageThreadsSearch(f, args) {
   const splits = val('--splits', '').split(';').filter(Boolean);
   assertCommitted('threads-search');
   const rows = [];
-  for (const c of cellMatrix(f).filter((x) => x.way === 'wasm')) {
+  for (const c of cellMatrix(f).filter((x) => isWasm(x.way))) {
     const cores = c.browser === 'webkit' || c.browser === 'safari' ? 8 : 10;
     for (const threads of threadList.filter((t) => t <= cores)) {
       for (const split of splits.length ? splits : [null]) {
@@ -999,10 +1150,25 @@ function officialSummary(f) {
 
 // ---------------------------------------------------------------- main
 
+// Messprotokoll, Standardprofil: the stages that measure need the isolation of the profile (unless KBENCH_NO_COI=1
+// with a nocoi tag), and table, mem and preflight also need the ORT setting of the profile in data/kbench/ort-best.json.
+// screen writes that file, so it is exempt.
+const PROFILE_EXEMPT = new Set(['summary', 'official-summary', 'wasm-summary', 'probe', 'wasm-probe', 'screen', 'requeue']);
+const ORT_PROFILE_STAGES = new Set(['table', 'mem', 'preflight']);
+function profileViolation(stage) {
+  if (!PROFILE_EXEMPT.has(stage)) {
+    const m = coiDeviation(process.env, TAG);
+    if (m) return m;
+  }
+  return ORT_PROFILE_STAGES.has(stage) ? ortBestDeviation(ROOT) : null;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const stage = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--words') ?? (args.includes('--all') ? 'all' : null);
-  if (!stage) throw new Error('usage: run-kbench.mjs <probe|control|screen|table|mem|summary|--all> [filters]');
+  if (!stage) throw new Error('usage: run-kbench.mjs <probe|control|screen|table|mem|summary|requeue|--all> [filters]');
+  const violation = profileViolation(stage);
+  if (violation) throw new StopError(7, violation);
   const f = parseFilters(args);
   f.ortThreads = args.includes('--ort-threads') ? Number(args[args.indexOf('--ort-threads') + 1]) : null;
   const threadArg = (k) => { if (!args.includes(k)) return null; const v = args[args.indexOf(k) + 1]; return v === 'auto' ? 'auto' : Number(v); };
@@ -1019,6 +1185,7 @@ async function main() {
   const caffeinate = spawn('caffeinate', ['-dimsu', '-w', String(process.pid)], { stdio: 'ignore', detached: true });
   caffeinate.unref();
   if (stage === 'summary') { stageSummary(f); return; }
+  if (stage === 'requeue') { stageRequeue(f, args); return; }
   if (stage === 'official-summary') { officialSummary(f); return; }
   if (stage === 'wasm-summary') { stageWasmSummary(f); return; }
   if (stage === 'official') { await stageOfficial(f); return; }
@@ -1029,6 +1196,9 @@ async function main() {
     save();
     const order = stage === 'all' ? ['probe', 'control', 'screen', 'table', 'mem', 'summary'] : [stage];
     for (const s of order) {
+      // 'all' runs screen before table and mem: a screen that rewrote ort-best.json stops the run here
+      const stepViolation = profileViolation(s);
+      if (stepViolation) throw new StopError(7, stepViolation);
       if (s === 'probe') await stageProbe(f);
       else if (s === 'control') await stageControl(f);
       else if (s === 'control-old') await stageControlOld(f);
@@ -1036,8 +1206,10 @@ async function main() {
       else if (s === 'table') await stageTable(f);
       else if (s === 'mem') await stageMem(f);
       else if (s === 'ab') await stageAb(f);
+      else if (s === 'wayab') await stageWayab(f, args);
       else if (s === 'wasm-probe') await stageWasmProbe(f);
       else if (s === 'threads-search') await stageThreadsSearch(f, args);
+      else if (s === 'preflight') await stagePreflight(f);
       else if (s === 'summary') stageSummary(f);
       else throw new Error(`unknown stage ${s}`);
     }

@@ -13,6 +13,8 @@ override D: u32 = 64u;
 override SCALE: f32 = 0.125; // 64^-0.5
 override WINDOW: u32 = 0u;   // 0 = global attention
 override ROWS: u32 = 128u;   // B * L, rows of qkv
+override KVH: u32 = 0u;      // 0 = MHA (H)
+override CAUSAL: u32 = 0u;   // 1 = j <= il
 
 @group(0) @binding(0) var<storage, read> qkv: array<vec4<{{F}}>>;
 @group(0) @binding(1) var<storage, read> mask: array<f32>;
@@ -32,8 +34,10 @@ fn main(
   let il = i - b * L;
   let kbase = b * L;
   let D4 = D / 4u;
-  let hd4 = H * D4;            // vec4 per q, k or v part of a row
-  let row4 = 3u * hd4;
+  let hd4 = H * D4;            // vec4 per output head row
+  let kvh = select(KVH, H, KVH == 0u);
+  let kh = h / (H / kvh);
+  let row4 = (H + 2u * kvh) * D4;
   let live = i < ROWS && mask[min(i, ROWS - 1u)] > 0.5;
   var q: array<vec4<f32>, 16>;
   var o: array<vec4<f32>, 16>;
@@ -49,14 +53,15 @@ fn main(
     for (var e = lid.x; e < 32u * D4; e += 32u) {
       let kj = kbase + j0 + e / D4;
       let d = e % D4;
-      sk[e] = qkv[kj * row4 + (H + h) * D4 + d];
-      sv[e] = qkv[kj * row4 + (2u * H + h) * D4 + d];
+      sk[e] = qkv[kj * row4 + (H + kh) * D4 + d];
+      sv[e] = qkv[kj * row4 + (H + kvh + kh) * D4 + d];
     }
     workgroupBarrier();
     if (live) {
       for (var jj = 0u; jj < 32u; jj += 1u) {
         let j = j0 + jj;
         var skip = mask[kbase + j] <= 0.5;
+        if (CAUSAL > 0u && j > il) { skip = true; }
         if (WINDOW > 0u) {
           let dist = select(il - j, j - il, j > il);
           skip = skip || dist > WINDOW;

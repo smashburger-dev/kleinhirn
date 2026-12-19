@@ -1,0 +1,1 @@
+f32({{F}}(q4n(w[col * (((K + 31u) / 32u) * 4u) + (wi >> 3u)], wi & 7u) * q4sm(col * ((K + 31u) / 32u) + (wi >> 5u)).x + q4sm(col * ((K + 31u) / 32u) + (wi >> 5u)).y))

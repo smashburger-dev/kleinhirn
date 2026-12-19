@@ -3,9 +3,10 @@
 // buffer sizes) are computed with the expressions of the engine before K28,
 // so the dispatch list and the logit bits stay identical.
 
-import type { BufferDecl, Dim, KernelName, Op, Plan, Segment } from './ir.ts';
+import { writableBindings, type BufferDecl, type Dim, type Op, type Plan, type Segment } from './ir.ts';
+export { writableBindings } from './ir.ts';
 import {
-  addWorkgroups, postNormLayer, preNormLayer, type LayerDims, type PreNormOpts,
+  addWorkgroups, postNormLayer, preNormLayer, q8Op, type LayerDims, type PreNormOpts,
 } from './layers.ts';
 import {
   tensorNamesFor, type HeadSpec, type LayerTensors, type ModelSpec, type TensorNames,
@@ -17,6 +18,8 @@ export interface BuildOptions {
   markers: number;
   f16: boolean;
   tensorNames?: TensorNames;
+  q8?: ReadonlySet<string>; // R5: tensor names stored as int8 (their matmuls read binding 4)
+  q4?: ReadonlySet<string>; // Engine v2: tensor names stored as q4-g32 (their matmuls read binding 4)
 }
 
 function relBucketIndex(i: number, j: number, span: number, maxPos: number): number {
@@ -59,12 +62,6 @@ export function ropeTable(
   return t;
 }
 
-// Writable bindings per kernel: the last binding, except add and rope which
-// update binding 0 in place.
-export function writableBindings(kernel: KernelName, bindings: number): number[] {
-  return kernel === 'add' || kernel === 'rope' ? [0] : [bindings - 1];
-}
-
 // A writable buffer may not be bound a second time in the same dispatch
 // (WebGPU usage scope rule). Throws with the name of the operation.
 export function validateSegments(segments: Segment[], known: Set<string>): void {
@@ -76,7 +73,7 @@ export function validateSegments(segments: Segment[], known: Set<string>): void 
           throw new Error(`plan op ${where}: unknown buffer ${id}`);
         }
       }
-      for (const wb of writableBindings(op.kernel, op.bind.length)) {
+      for (const wb of writableBindings(op.kernel, op.bind.length, !!(op.q8 || op.q4))) {
         const id = op.bind[wb];
         if (op.bind.some((other, i) => i !== wb && other === id)) {
           throw new Error(`plan op ${where}: writable buffer ${id} is bound twice`);
@@ -97,9 +94,9 @@ function actCode(act: string): number {
 
 const elementsWritten = (op: Op): number => {
   switch (op.kernel) {
-    case 'matmul': case 'mmtile': case 'mmtile16': case 'mmtile8': case 'layernorm': case 'embln': case 'pool': return op.constants.N;
+    case 'matmul': case 'mmtile': case 'mmtile16': case 'mmtile8': case 'mmvec': case 'layernorm': case 'rmsnorm': case 'embln': case 'pool': return op.constants.N;
     case 'geglu': return op.constants.I;
-    case 'attention': case 'mbattention': case 'mbflash': case 'attpv': return op.constants.H * op.constants.D;
+    case 'attention': case 'mbattention': case 'mbflash': case 'flash2': case 'attpv': return op.constants.H * op.constants.D;
     case 'gather': return op.constants.D;
     case 'im2col': return op.constants.N * op.constants.KS;
     default: return 0;
@@ -116,13 +113,14 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
   // already, so their plans do not change.
   const bytesOf = (el: number): number => Math.ceil((el * (f16 ? 2 : 4)) / 4) * 4;
   const M = length * batch;
-  const pooledHead = head.type === 'classify' || head.type === 'token' || head.type === 'embed';
+  const pooledHead = head.type === 'classify' || head.type === 'token' || head.type === 'embed' || head.type === 'decision';
   const markers = head.type === 'julia' ? head.options : pooledHead ? 0 : opts.markers;
   const K = markers * batch;
   const eps = spec.block.norm.eps;
   const dims: LayerDims = {
-    hidden: H, heads: spec.heads, headDim: spec.headDim,
+    hidden: H, heads: spec.heads, kvHeads: spec.attention.kvHeads, headDim: spec.headDim,
     intermediate: spec.intermediate, rows: M, length, eps,
+    normKind: spec.block.norm.kind, causal: spec.attention.causal, qkNorm: spec.attention.qkNorm, q8: opts.q8, q4: opts.q4,
   };
   const ln = (name: string, mode: number, bind: string[], n = H, rows: Dim = 'rows'): Op => ({
     name, kernel: 'layernorm', constants: { N: n, MODE: mode, EPS: eps },
@@ -131,10 +129,10 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
   const mm = (
     name: string, rows: number, n: number, k: number, act: number, bind: string[],
     yDim: Dim,
-  ): Op => ({
+  ): Op => q8Op({
     name, kernel: 'matmul', constants: { M: rows, N: n, K: k, ACT: act },
     bind, dispatch: [Math.ceil(n / 16), yDim],
-  });
+  }, opts.q8, opts.q4);
   const K16 = Math.ceil(K / 16);
 
   const segments: Segment[] = [];
@@ -142,10 +140,14 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
   const take = (...buffers: string[]) => buffers.map((buffer) => ({ buffer, slot: slot++ }));
 
   // Embedding.
-  const embW = `w:${names.embedNormW}`;
-  const embB = names.embedNormB ? `w:${names.embedNormB}` : 'zero';
   const absolute = spec.embed.positions === 'absolute';
-  if (absolute || spec.embed.typeVocab > 0) {
+  const skipNorm = !!spec.embed.skipNorm && !absolute && spec.embed.typeVocab === 0;
+  const inputStream = skipNorm ? 'emb' : 'x';
+  if (skipNorm) {
+    if (spec.block.order !== 'pre') throw new Error('embed.skipNorm requires pre-norm blocks');
+  } else if (absolute || spec.embed.typeVocab > 0) {
+    const embW = `w:${names.embedNormW}`;
+    const embB = names.embedNormB ? `w:${names.embedNormB}` : 'zero';
     // Families without a type table (DistilBERT) bind the shared zero buffer:
     // embln reads row 0 of it for every type id 0, so the sum is unchanged.
     // DeBERTa without absolute positions but with a type table (review R07) binds the zero buffer
@@ -169,16 +171,28 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
     }
     segments.push({ name: 'embed', prefix: '', ops, capture: take('x') });
   } else if (spec.embed.maskMultiply) {
+    const embW = `w:${names.embedNormW}`;
+    const embB = names.embedNormB ? `w:${names.embedNormB}` : 'zero';
+    const embOp = (name: string, mode: number, out: string): Op => spec.embed.norm.kind === 'rmsnorm'
+      ? { name, kernel: 'rmsnorm', constants: { N: E, MODE: mode, EPS: spec.embed.norm.eps },
+        bind: ['emb', 'dummy', embW, 'mask', out], dispatch: ['rows', 1] }
+      : ln(name, mode, ['emb', 'dummy', embW, embB, 'mask', out]);
     segments.push({
       name: 'embed', prefix: '',
-      ops: [ln('embed', 1, ['emb', 'dummy', embW, embB, 'mask', 'x'])],
-      captureOps: [ln('embedPlain', 0, ['emb', 'dummy', embW, embB, 'mask', 'tmp'])],
+      ops: [embOp('embed', 1, 'x')],
+      captureOps: [embOp('embedPlain', 0, 'tmp')],
       capture: take('tmp', 'x'),
     });
   } else {
+    const embW = `w:${names.embedNormW}`;
+    const embB = names.embedNormB ? `w:${names.embedNormB}` : 'zero';
+    const embOp: Op = spec.embed.norm.kind === 'rmsnorm'
+      ? { name: 'embed', kernel: 'rmsnorm', constants: { N: E, MODE: 0, EPS: spec.embed.norm.eps },
+        bind: ['emb', 'dummy', embW, 'mask', 'x'], dispatch: ['rows', 1] }
+      : ln('embed', 0, ['emb', 'dummy', embW, embB, 'mask', 'x']);
     segments.push({
       name: 'embed', prefix: '',
-      ops: [ln('embed', 0, ['emb', 'dummy', embW, embB, 'mask', 'x'])],
+      ops: [embOp],
       capture: take('x'),
     });
   }
@@ -220,8 +234,8 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
     attnScaleOf = () => ({ scale, window: 0 });
   } else {
     const win = spec.attention.window;
-    // Same expression as the engine before K28 (mbattention kernel).
-    const scale = (H / spec.heads) ** -0.5;
+    // Same expression as the engine before K28 (mbattention kernel); headDim supports GQA/Qwen3.
+    const scale = spec.headDim ** -0.5;
     attnScaleOf = (l) => ({
       scale, window: !win || l % win.globalEvery === 0 ? 0 : win.half });
   }
@@ -247,9 +261,11 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
       const identity = spec.block.firstNormIdentity && l === 0;
       const ffn: PreNormOpts['ffn'] = spec.ffn.kind === 'geglu'
         ? { kind: 'geglu' }
-        : { kind: 'mlp', width: spec.intermediate, act: actCode(spec.ffn.act) };
+        : spec.ffn.kind === 'swiglu'
+          ? { kind: 'swiglu' }
+          : { kind: 'mlp', width: spec.intermediate, act: actCode(spec.ffn.act) };
       ops = preNormLayer(dims, identity ? { ...t, attnNormW: undefined } : t, {
-        stream: 'x', firstNorm: !identity, attnScale: a.scale, window: a.window,
+        stream: inputStream, firstNorm: !identity, attnScale: a.scale, window: a.window,
         rope: !!rope, ffn,
         ropeTable: ropeSplit ? (a.window === 0 ? 'cossinG' : 'cossinL') : 'cossin',
       });
@@ -258,7 +274,7 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
     const afterConv = l === 0 && conv;
     segments.push({
       name: `layer${l}`, prefix: `L${l}.`, ops, skippable: true,
-      ...(afterConv ? {} : { capture: take('x') }) });
+      ...(afterConv ? {} : { capture: take(inputStream) }) });
     if (afterConv && names.conv) {
       segments.push({
         name: 'conv', prefix: 'Conv.',
@@ -273,13 +289,20 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
     }
   }
 
-  let stream = 'x';
+  let stream = inputStream;
   if (spec.block.finalNorm) {
     if (!names.finalNormW) throw new Error('finalNorm without a tensor name');
+    const finalOp: Op = spec.block.norm.kind === 'rmsnorm'
+      ? {
+        name: 'final', kernel: 'rmsnorm', constants: { N: H, MODE: 0, EPS: eps },
+        bind: [inputStream, 'dummy', `w:${names.finalNormW}`, 'mask', 'tmp'],
+        dispatch: ['rows', 1],
+      }
+      : ln('final', 0, [inputStream, 'dummy', `w:${names.finalNormW}`,
+        names.finalNormB ? `w:${names.finalNormB}` : 'zero', 'mask', 'tmp']);
     segments.push({
       name: 'final', prefix: '',
-      ops: [ln('final', 0, ['x', 'dummy', `w:${names.finalNormW}`,
-        names.finalNormB ? `w:${names.finalNormB}` : 'zero', 'mask', 'tmp'])],
+      ops: [finalOp],
       capture: take('tmp'),
     });
     stream = 'tmp';
@@ -354,6 +377,29 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
     outBuffer = prev;
     outRows = rows;
     outCols = width;
+    segments.push({ name: 'head', prefix: 'head.', ops });
+  } else if (head.type === 'decision') {
+    const ops: Op[] = [];
+    if (head.pool === 'first') {
+      needFirst = true;
+      ops.push({
+        name: 'gather', kernel: 'gather', constants: { K: 1, D: H, L: length },
+        bind: ['first', stream, 'states'], dispatch: [1, 1],
+      });
+    } else {
+      ops.push({
+        name: 'pool', kernel: 'pool', constants: { L: length, N: H, MODE: 2 },
+        bind: [stream, 'mask', 'states'], dispatch: [Math.ceil(H / 64), batch],
+      });
+    }
+    headBuffers.push({ id: 'states', elements: batch * H, final: false });
+    headBuffers.push({ id: 'candW', elements: head.candidates * H, final: false });
+    headBuffers.push({ id: 'out', elements: batch * head.candidates, final: true });
+    ops.push(mm('decision', batch, head.candidates, H, 0,
+      ['states', 'candW', 'zero', 'out'], Math.ceil(batch / 16)));
+    outBuffer = 'out';
+    outRows = batch;
+    outCols = head.candidates;
     segments.push({ name: 'head', prefix: 'head.', ops });
   } else if (head.type === 'gliner2') {
     const hh = head.hidden;
@@ -434,7 +480,7 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
   const all = segments.flatMap((s) => [...(s.captureOps ?? []), ...s.ops]);
   const cols = new Map<string, number>();
   for (const op of all) {
-    const dst = op.bind[writableBindings(op.kernel, op.bind.length)[0]];
+    const dst = op.bind[writableBindings(op.kernel, op.bind.length, !!(op.q8 || op.q4))[0]];
     const n = elementsWritten(op);
     if (n > 0) cols.set(dst, Math.max(cols.get(dst) ?? 0, n));
   }
@@ -449,7 +495,7 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
     if (c === undefined) return;
     st(id, bytesOf((kRows.has(id) ? K : M) * c), usage);
   };
-  st('emb', bytesOf(M * E));
+  st('emb', bytesOf(M * E), skipNorm ? 'rwSrc' : 'rw');
   if (spec.embed.project) st('embE', bytesOf(M * E));
   if (spec.embed.positions === 'absolute' || spec.embed.typeVocab > 0) st('typeIds', M * 4);
   for (const id of ['x', 'tmp']) {
@@ -512,6 +558,7 @@ export function buildPlan(spec: ModelSpec, head: HeadSpec, opts: BuildOptions): 
         embeddings: 'emb', mask: 'mask',
         // ModernBERT and DeBERTa without a type table have no type ids input.
         ...(spec.embed.positions === 'absolute' || spec.embed.typeVocab > 0 ? { typeIds: 'typeIds' } : {}),
+        ...(head.type === 'decision' ? { candidates: 'candW' } : {}),
       }
       : { embeddings: 'emb', mask: 'mask', markers: 'packed' },
     rowSelect,

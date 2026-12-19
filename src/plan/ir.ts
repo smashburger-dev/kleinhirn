@@ -3,8 +3,16 @@
 // read the same list later.
 
 export type KernelName =
-  | 'add' | 'attention' | 'attpv' | 'attrel' | 'attscore' | 'attsoftmax' | 'attsoftrel' | 'embln' | 'gather' | 'geglu' | 'im2col' | 'layernorm'
-  | 'masklogits' | 'matmul' | 'mbattention' | 'mbflash' | 'mmtile' | 'mmtile16' | 'mmtile8' | 'pool' | 'rope';
+  | 'add' | 'attention' | 'attpv' | 'attrel' | 'attscore' | 'attsoftmax' | 'attsoftrel' | 'embln' | 'flash2' | 'gather' | 'geglu' | 'im2col' | 'layernorm'
+  | 'masklogits' | 'matmul' | 'mbattention' | 'mbflash' | 'mmtile' | 'mmtile16' | 'mmtile8' | 'mmvec' | 'pool' | 'qknorm' | 'rmsnorm' | 'rope';
+
+// Writable bindings per kernel: the last binding, except add, rope, and qknorm which
+// update binding 0 in place.
+// A q8 or q4 matmul has its scales/meta after the output (binding 4), so its output is binding 3.
+export function writableBindings(kernel: KernelName, bindings: number, quant = false): number[] {
+  if (kernel === 'add' || kernel === 'rope' || kernel === 'qknorm') return [0];
+  return [quant ? 3 : bindings - 1];
+}
 
 // Resolved per call from the row count: 'rows' = rows, 'rows16' = ceil(rows / 16),
 // 'rows32' = ceil(rows / 32), 'rows8' = ceil(rows / 8).
@@ -22,6 +30,10 @@ export interface Op {
   kernel: KernelName;
   constants: Record<string, number>;
   bind: string[];        // buffer ids by binding index; weights as 'w:<tensor>'
+  // R5: bind[1] is an int8 weight (u32 words) and bind[4] its f16 scales. Set only on q8 ops.
+  q8?: boolean;
+  // Engine v2: bind[1] is a q4-g32 weight (8 nibbles/u32) and bind[4] its packed [scale_f16, min_f16].
+  q4?: boolean;
   dispatch: [Dim, Dim];
   // K27: kernels with the same bindings and the same results (bit-equal), by ascending maxRows;
   // per call the first whose maxRows covers the dispatched rows runs (small row counts need
@@ -47,8 +59,9 @@ export interface Plan {
   buffers: BufferDecl[];
   segments: Segment[];
   // markers: packed marker indices (GLiNER, Julia); typeIds: token type ids
-  // as u32 per row (absolute-position families).
-  inputs: { embeddings: string; mask: string; markers?: string; typeIds?: string };
+  // as u32 per row (absolute-position families); candidates: dynamic [C, H]
+  // sparse lm_head rows for decision mode.
+  inputs: { embeddings: string; mask: string; markers?: string; typeIds?: string; candidates?: string };
   rowSelect?: { table: string; dst: string; rowBytes: number }; // Julia type row
   // dtype 'f32': the buffer holds f32 (GLiNER, Julia logits from masklogits).
   // 'storage': the buffer is in the storage format of the plan (f16 or f32);

@@ -34,6 +34,10 @@ const ATTSOFTREL: i32 = 15;
 const ATTSTD: i32 = 16;    // mbattention, mbflash
 const ATTRELF: i32 = 17;   // attention (DeBERTa, fused)
 const MASKLOGITS: i32 = 18;
+const GEMM_PQ: i32 = 19;   // GEMM_P with an int8 weight: panels [N / 16][K][16] of i8, scales f32 [N / 16][G][16]
+const RMSNORM: i32 = 20;
+const GEMM_PQ4: i32 = 21;  // GEMM_P with a q4-g32 weight: panels [N / 16][K][8] nibbles, meta f32 [N / 16][G][32]
+const QKNORM: i32 = 22;    // per-head RMSNorm in place on q and k in qkv
 
 // lowest finite f32: start of a softmax maximum (review R21)
 const LOWEST: f32 = -3.40282346638528859812e38;
@@ -94,6 +98,15 @@ export function heapBase(): usize {
 
 @inline function vgelu1(v: f32): f32 {
   return f32x4.extract_lane(vgelu(f32x4.splat(v)), 0);
+}
+
+// SiLU on four lanes with vexp: x / (1 + exp(-x)).
+@inline function vsilu(v: v128): v128 {
+  return f32x4.div(v, f32x4.add(f32x4.splat(<f32>1.0), vexp(f32x4.neg(v))));
+}
+
+@inline function vsilu1(v: f32): f32 {
+  return f32x4.extract_lane(vsilu(f32x4.splat(v)), 0);
 }
 
 // GELU via erf, Abramowitz-Stegun 7.1.26, the constants of matmul.wgsl.
@@ -294,6 +307,86 @@ function gemmP(a: usize, lda: i32, p: usize, c: usize, ldc: i32, M: i32, N: i32,
   }
 }
 
+// One 16-column panel of an int8 weight as the f32 panel of gemmP: row k of q holds the 16 int8
+// values of k (K x 16 bytes), the scales of group k / 32 are 16 f32 at s + 64 * (k / 32), loaded once
+// per group. Each value is f32(q) * f32(s), one rounding, the same bits as the decode at load (the
+// host's tensorF32 in src/wasm-plan-host.ts): the product of exact f32 values is rounded once.
+// (H6 tried i8x16.swizzle into the top byte of the i32 lanes: slower on V8/ARM64 than the extends.)
+function decodePanel(q: usize, s: usize, K: i32, dst: usize): void {
+  const G = (K + 31) >> 5;
+  for (let g = 0; g < G; g += 1) {
+    const sg = s + (<usize>g << 6);
+    const s0 = v128.load(sg);
+    const s1 = v128.load(sg + 16);
+    const s2 = v128.load(sg + 32);
+    const s3 = v128.load(sg + 48);
+    const kEnd = min(K, 32 * g + 32);
+    for (let k = 32 * g; k < kEnd; k += 1) {
+      const v = v128.load(q + (<usize>k << 4));
+      const lo = i16x8.extend_low_i8x16_s(v);
+      const hi = i16x8.extend_high_i8x16_s(v);
+      const d = dst + (<usize>k << 6);
+      v128.store(d, f32x4.mul(f32x4.convert_i32x4_s(i32x4.extend_low_i16x8_s(lo)), s0));
+      v128.store(d + 16, f32x4.mul(f32x4.convert_i32x4_s(i32x4.extend_high_i16x8_s(lo)), s1));
+      v128.store(d + 32, f32x4.mul(f32x4.convert_i32x4_s(i32x4.extend_low_i16x8_s(hi)), s2));
+      v128.store(d + 48, f32x4.mul(f32x4.convert_i32x4_s(i32x4.extend_high_i16x8_s(hi)), s3));
+    }
+  }
+}
+
+// C = A B for an int8 weight in panels (R5 W2): each 16-column panel is decoded into the scratch
+// block of the thread (K x 64 bytes) and gemmP runs on it. Every output sums over k in the order
+// of gemmP, so the bits equal the f32 panels of W1. Scratch: K * 64 bytes.
+function gemmPQ(a: usize, lda: i32, q: usize, s: usize, c: usize, ldc: i32, M: i32, N: i32, K: i32,
+  scratch: usize): void {
+  const G = (K + 31) >> 5;
+  for (let nb = 0; nb < N; nb += 16) {
+    decodePanel(q + <usize>(nb >> 4) * (<usize>K << 4), s + <usize>(nb >> 4) * (<usize>G << 6), K, scratch);
+    gemmP(a, lda, scratch, c + (<usize>nb << 2), ldc, M, min(N - nb, 16), K);
+  }
+}
+
+// One 16-column panel of a q4-g32 weight as the f32 panel of gemmP: row k of q holds 8 bytes
+// (byte c = col 2c low nibble, col 2c+1 high nibble), meta holds [scale0..15, min0..15] per group.
+function decodePanelQ4(q: usize, s: usize, K: i32, dst: usize): void {
+  const G = (K + 31) >> 5;
+  const mask4 = i8x16.splat(15);
+  for (let g = 0; g < G; g += 1) {
+    const sg = s + (<usize>g << 7);
+    const s0 = v128.load(sg);
+    const s1 = v128.load(sg + 16);
+    const s2 = v128.load(sg + 32);
+    const s3 = v128.load(sg + 48);
+    const m0 = v128.load(sg + 64);
+    const m1 = v128.load(sg + 80);
+    const m2 = v128.load(sg + 96);
+    const m3 = v128.load(sg + 112);
+    const kEnd = min(K, 32 * g + 32);
+    for (let k = 32 * g; k < kEnd; k += 1) {
+      const raw = v128.load64_zero(q + (<usize>k << 3));
+      const loN = v128.and(raw, mask4);
+      const hiN = v128.and(i8x16.shr_u(raw, 4), mask4);
+      const nibs = i8x16.shuffle(loN, hiN, 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23);
+      const lo = i16x8.extend_low_i8x16_u(nibs);
+      const hi = i16x8.extend_high_i8x16_u(nibs);
+      const d = dst + (<usize>k << 6);
+      v128.store(d, f32x4.add(f32x4.mul(f32x4.convert_i32x4_u(i32x4.extend_low_i16x8_u(lo)), s0), m0));
+      v128.store(d + 16, f32x4.add(f32x4.mul(f32x4.convert_i32x4_u(i32x4.extend_high_i16x8_u(lo)), s1), m1));
+      v128.store(d + 32, f32x4.add(f32x4.mul(f32x4.convert_i32x4_u(i32x4.extend_low_i16x8_u(hi)), s2), m2));
+      v128.store(d + 48, f32x4.add(f32x4.mul(f32x4.convert_i32x4_u(i32x4.extend_high_i16x8_u(hi)), s3), m3));
+    }
+  }
+}
+
+function gemmPQ4(a: usize, lda: i32, q: usize, s: usize, c: usize, ldc: i32, M: i32, N: i32, K: i32,
+  scratch: usize): void {
+  const G = (K + 31) >> 5;
+  for (let nb = 0; nb < N; nb += 16) {
+    decodePanelQ4(q + <usize>(nb >> 4) * (<usize>K << 3), s + <usize>(nb >> 4) * (<usize>G << 7), K, scratch);
+    gemmP(a, lda, scratch, c + (<usize>nb << 2), ldc, M, min(N - nb, 16), K);
+  }
+}
+
 // sum_k a[k] w[k] over K values, four lanes and a scalar tail.
 function dot(a: usize, w: usize, K: i32): f32 {
   let acc = f32x4.splat(0);
@@ -410,6 +503,46 @@ function normRow(o: usize, N: i32, w: usize, bias: usize, eps: f32, scale: f32):
   }
 }
 
+// RMSNorm per row: out = v * inv * weight (* mask[row] for MODE 1); MODE 2 fuses a + b.
+function rmsnorm(a: usize, b: usize, w: usize, mask: usize, out: usize,
+  N: i32, mode: i32, eps: f32, r0: i32, r1: i32): void {
+  for (let r = r0; r < r1; r += 1) {
+    const o = off(out, r * N);
+    const x = off(a, r * N);
+    let sqAcc = f32x4.splat(0);
+    let d = 0;
+    let sq: f32 = 0;
+    if (mode == 2) {
+      const y = off(b, r * N);
+      for (; d + 4 <= N; d += 4) {
+        const v = f32x4.add(v128.load(off(x, d)), v128.load(off(y, d)));
+        v128.store(off(o, d), v);
+        sqAcc = f32x4.add(sqAcc, f32x4.mul(v, v));
+      }
+      sq = hsum(sqAcc);
+      for (; d < N; d += 1) {
+        const v = ldf(x, d) + ldf(y, d);
+        stf(o, d, v);
+        sq += v * v;
+      }
+    } else {
+      memory.copy(o, x, <usize>N << 2);
+      for (; d + 4 <= N; d += 4) {
+        const v = v128.load(off(o, d));
+        sqAcc = f32x4.add(sqAcc, f32x4.mul(v, v));
+      }
+      sq = hsum(sqAcc);
+      for (; d < N; d += 1) {
+        const v = ldf(o, d);
+        sq += v * v;
+      }
+    }
+    const inv = <f32>1.0 / Mathf.sqrt(sq / <f32>N + eps);
+    const sc = mode == 1 ? ldf(mask, r) : <f32>1.0;
+    for (d = 0; d < N; d += 1) stf(o, d, ldf(o, d) * inv * ldf(w, d) * sc);
+  }
+}
+
 // MODE 0 LN(a), 1 LN(a) * mask[row], 2 LN(a + b) (layernorm.wgsl), rows r0 .. r1-1.
 function layernorm(a: usize, b: usize, w: usize, bias: usize, mask: usize, out: usize,
   N: i32, mode: i32, eps: f32, r0: i32, r1: i32): void {
@@ -471,10 +604,19 @@ function gather(markers: usize, x: usize, states: usize, K: i32, D: i32, L: i32,
   }
 }
 
-// MODE 0 masked mean (floor 1e-9), MODE 1 masked max (pool.wgsl); per column the rows in order.
+// MODE 0 masked mean (floor 1e-9), MODE 1 masked max, MODE 2 last valid row (pool.wgsl).
 function pool(x: usize, mask: usize, out: usize, L: i32, N: i32, mode: i32, batch: i32): void {
   for (let b = 0; b < batch; b += 1) {
     const o = off(out, b * N);
+    if (mode == 2) {
+      let lastIdx = -1;
+      for (let i = 0; i < L; i += 1) {
+        if (ldf(mask, b * L + i) > 0.5) lastIdx = i;
+      }
+      if (lastIdx >= 0) memory.copy(o, off(x, (b * L + lastIdx) * N), <usize>N << 2);
+      else memory.fill(o, 0, <usize>N << 2);
+      continue;
+    }
     for (let d = 0; d < N; d += 1) stf(o, d, 0);
     let cnt: f32 = 0;
     let found = false;
@@ -497,24 +639,51 @@ function pool(x: usize, mask: usize, out: usize, L: i32, N: i32, mode: i32, batc
   }
 }
 
-function geglu(mid: usize, gate: usize, I: i32, r0: i32, r1: i32): void {
+function geglu(mid: usize, gate: usize, I: i32, act: i32, r0: i32, r1: i32): void {
   for (let r = r0; r < r1; r += 1) {
     const m = off(mid, r * 2 * I);
     const g = off(gate, r * I);
     let j = 0;
-    for (; j + 4 <= I; j += 4) v128.store(off(g, j), f32x4.mul(vgelu(v128.load(off(m, j))), v128.load(off(m, I + j))));
-    for (; j < I; j += 1) stf(g, j, vgelu1(ldf(m, j)) * ldf(m, I + j));
+    if (act == 1) {
+      for (; j + 4 <= I; j += 4) v128.store(off(g, j), f32x4.mul(vsilu(v128.load(off(m, j))), v128.load(off(m, I + j))));
+      for (; j < I; j += 1) stf(g, j, vsilu1(ldf(m, j)) * ldf(m, I + j));
+    } else {
+      for (; j + 4 <= I; j += 4) v128.store(off(g, j), f32x4.mul(vgelu(v128.load(off(m, j))), v128.load(off(m, I + j))));
+      for (; j < I; j += 1) stf(g, j, vgelu1(ldf(m, j)) * ldf(m, I + j));
+    }
   }
 }
 
 // rotate-half RoPE on the q and k parts of qkv, table [L][cos D | sin D] (rope.wgsl).
-function rope(qkv: usize, cossin: usize, L: i32, H: i32, D: i32, rows: i32): void {
-  const hd = H * D;
+function qknorm(qkv: usize, qW: usize, kW: usize, H: i32, kvh: i32, D: i32, eps: f32, rows: i32): void {
+  const kv = kvh > 0 ? kvh : H;
+  const rowD = (H + 2 * kv) * D;
+  const invD: f32 = 1.0 / <f32>D;
+  for (let i = 0; i < rows; i += 1) {
+    for (let s = 0; s < H + kv; s += 1) {
+      const base = off(qkv, i * rowD + s * D);
+      const w = s >= H ? kW : qW;
+      let sq: f32 = 0;
+      for (let d = 0; d < D; d += 1) {
+        const v = ldf(base, d);
+        sq += v * v;
+      }
+      const inv: f32 = 1.0 / Mathf.sqrt(sq * invD + eps);
+      for (let d = 0; d < D; d += 1) {
+        stf(base, d, ldf(base, d) * inv * ldf(w, d));
+      }
+    }
+  }
+}
+
+function rope(qkv: usize, cossin: usize, L: i32, H: i32, D: i32, kvh: i32, rows: i32): void {
+  const kv = kvh > 0 ? kvh : H;
+  const rowD = (H + 2 * kv) * D;
   const half = D / 2;
   for (let i = 0; i < rows; i += 1) {
     const t = off(cossin, (i % L) * 2 * D);
-    for (let s = 0; s < 2 * H; s += 1) {
-      const base = off(qkv, i * 3 * hd + s * D);
+    for (let s = 0; s < H + kv; s += 1) {
+      const base = off(qkv, i * rowD + s * D);
       for (let d = 0; d < half; d += 1) {
         const x = ldf(base, d);
         const y = ldf(base, d + half);
@@ -575,7 +744,7 @@ function keyRanges(mask: usize, kinfo: usize, L: i32, batch: i32): void {
 // dense (R8 hc10): every key first .. first+n-1 is valid and no window applies; the row then runs
 // on four lanes with vexp.
 // scale multiplies the raw scores first (R8 hc11: Q.K^T comes unscaled from the tile matmul).
-function softmaxRow(p: usize, n: i32, mask: usize, first: i32, il: i32, window: i32, qmask: bool, dense: bool,
+function softmaxRow(p: usize, n: i32, mask: usize, first: i32, il: i32, window: i32, causal: i32, qmask: bool, dense: bool,
   scale: f32): void {
   if (!qmask) {
     memory.fill(p, 0, <usize>n << 2);
@@ -620,12 +789,12 @@ function softmaxRow(p: usize, n: i32, mask: usize, first: i32, il: i32, window: 
   if (scale != 1) for (let j = 0; j < n; j += 1) stf(p, j, ldf(p, j) * scale);
   let mx = LOWEST;
   for (let j = 0; j < n; j += 1) {
-    if (keep(mask, first + j, il, window)) mx = Mathf.max(mx, ldf(p, j));
+    if (keep(mask, first + j, il, window, causal)) mx = Mathf.max(mx, ldf(p, j));
   }
   let sum: f32 = 0;
   for (let j = 0; j < n; j += 1) {
     let e: f32 = 0;
-    if (keep(mask, first + j, il, window)) e = Mathf.exp(ldf(p, j) - mx);
+    if (keep(mask, first + j, il, window, causal)) e = Mathf.exp(ldf(p, j) - mx);
     stf(p, j, e);
     sum += e;
   }
@@ -655,30 +824,34 @@ function allKeys(mask: usize, first: i32, last: i32): bool {
   return true;
 }
 
-@inline function keep(mask: usize, j: i32, il: i32, window: i32): bool {
+@inline function keep(mask: usize, j: i32, il: i32, window: i32, causal: i32): bool {
+  if (causal != 0 && j > il) return false;
   if (ldf(mask, j) <= 0.5) return false;
   return window == 0 || abs(il - j) <= window;
 }
 
 // scores[(row H + h) L + j] = SCALE q_row . k_j for the keys first .. last (attscore.wgsl).
-function attscore(qkv: usize, scores: usize, kinfo: usize, L: i32, H: i32, D: i32, scale: f32,
+function attscore(qkv: usize, scores: usize, kinfo: usize, L: i32, H: i32, D: i32, kvh: i32, scale: f32,
   rows: i32, batch: i32): void {
-  const hd = H * D;
+  const kv = kvh > 0 ? kvh : H;
+  const gqa = H / kv;
+  const rowD = (H + 2 * kv) * D;
   for (let b = 0; b < batch; b += 1) {
     const nq = seqRows(rows, b, L);
     const first = ldi(kinfo, 2 * b);
     const last = ldi(kinfo, 2 * b + 1);
     if (nq <= 0 || first >= L) continue;
     for (let h = 0; h < H; h += 1) {
-      gemmNT(off(qkv, b * L * 3 * hd + h * D), 3 * hd,
-        off(qkv, (b * L + first) * 3 * hd + (H + h) * D), 3 * hd,
+      const kh = h / gqa;
+      gemmNT(off(qkv, b * L * rowD + h * D), rowD,
+        off(qkv, (b * L + first) * rowD + (H + kh) * D), rowD,
         off(scores, (b * L * H + h) * L + first), H * L, 0,
         nq, last - first + 1, D, scale, 0);
     }
   }
 }
 
-function attsoftmax(mask: usize, scores: usize, kinfo: usize, L: i32, H: i32, window: i32,
+function attsoftmax(mask: usize, scores: usize, kinfo: usize, L: i32, H: i32, window: i32, causal: i32,
   rows: i32): void {
   for (let i = 0; i < rows; i += 1) {
     const b = i / L;
@@ -688,15 +861,18 @@ function attsoftmax(mask: usize, scores: usize, kinfo: usize, L: i32, H: i32, wi
     const mk = off(mask, b * L);
     for (let h = 0; h < H; h += 1) {
       softmaxRow(off(scores, (i * H + h) * L + first), last - first + 1, mk, first,
-        i - b * L, window, ldf(mask, i) > 0.5, false, 1);
+        i - b * L, window, causal, ldf(mask, i) > 0.5, false, 1);
     }
   }
 }
 
 // ctx[row][h D + d] = sum_j P[row][h][j] v_j (attpv.wgsl); no valid key gives a zero row.
-function attpv(scores: usize, qkv: usize, ctx: usize, kinfo: usize, L: i32, H: i32, D: i32,
+function attpv(scores: usize, qkv: usize, ctx: usize, kinfo: usize, L: i32, H: i32, D: i32, kvh: i32,
   rows: i32, batch: i32): void {
   const hd = H * D;
+  const kv = kvh > 0 ? kvh : H;
+  const gqa = H / kv;
+  const rowD = (H + 2 * kv) * D;
   for (let b = 0; b < batch; b += 1) {
     const nq = seqRows(rows, b, L);
     if (nq <= 0) continue;
@@ -707,8 +883,9 @@ function attpv(scores: usize, qkv: usize, ctx: usize, kinfo: usize, L: i32, H: i
       continue;
     }
     for (let h = 0; h < H; h += 1) {
+      const kh = h / gqa;
       gemmNN(off(scores, (b * L * H + h) * L + first), H * L,
-        off(qkv, (b * L + first) * 3 * hd + (2 * H + h) * D), 3 * hd,
+        off(qkv, (b * L + first) * rowD + (H + kv + kh) * D), rowD,
         off(ctx, b * L * hd + h * D), hd, nq, D, last - first + 1);
     }
   }
@@ -756,7 +933,7 @@ function attsoftrel(mask: usize, relidx: usize, c2p: usize, p2c: usize, scores: 
             + (ldf(c, m) + ldf(p2c, ((b * L + j) * H + h) * NM + m)) * invscale);
         }
       }
-      softmaxRow(p, last - first + 1, off(mask, b * L), first, il, 0, qm, false, 1);
+      softmaxRow(p, last - first + 1, off(mask, b * L), first, il, 0, 0, qm, false, 1);
     }
   }
 }
@@ -765,8 +942,11 @@ function attsoftrel(mask: usize, relidx: usize, c2p: usize, p2c: usize, scores: 
 // rows i0 .. i1-1: the score block in scratch [i1 - i0][L], softmax, then the context rows. Every
 // query row is computed alone, so any split into row blocks gives the same bits (R8 threads).
 function attstdBlock(qkv: usize, mask: usize, ctx: usize, kinfo: usize, scratch: usize, L: i32, H: i32,
-  D: i32, scale: f32, window: i32, rows: i32, b: i32, h: i32, i0: i32, i1: i32): void {
+  D: i32, kvh: i32, scale: f32, window: i32, causal: i32, rows: i32, b: i32, h: i32, i0: i32, i1: i32): void {
   const hd = H * D;
+  const kv = kvh > 0 ? kvh : H;
+  const kh = h / (H / kv);
+  const rowD = (H + 2 * kv) * D;
   const e = min(i1, seqRows(rows, b, L));
   if (e <= i0) return;
   const first = ldi(kinfo, 2 * b);
@@ -776,15 +956,15 @@ function attstdBlock(qkv: usize, mask: usize, ctx: usize, kinfo: usize, scratch:
     return;
   }
   const nk = last - first + 1;
-  const dense = window == 0 && allKeys(off(mask, b * L), first, last);
-  // the keys of head h in panels after the score block, then Q.K^T with the matmul tile
+  const dense = window == 0 && causal == 0 && allKeys(off(mask, b * L), first, last);
+  // the keys of head kh in panels after the score block, then Q.K^T with the matmul tile
   const kp = off(scratch, L * L);
-  packPanels(off(qkv, (b * L + first) * 3 * hd + (H + h) * D), 3 * hd, nk, D, kp);
-  gemmP(off(qkv, (b * L + i0) * 3 * hd + h * D), 3 * hd, kp, scratch, L, e - i0, nk, D);
+  packPanels(off(qkv, (b * L + first) * rowD + (H + kh) * D), rowD, nk, D, kp);
+  gemmP(off(qkv, (b * L + i0) * rowD + h * D), rowD, kp, scratch, L, e - i0, nk, D);
   for (let i = i0; i < e; i += 1) {
-    softmaxRow(off(scratch, (i - i0) * L), nk, off(mask, b * L), first, i, window, ldf(mask, b * L + i) > 0.5, dense, scale);
+    softmaxRow(off(scratch, (i - i0) * L), nk, off(mask, b * L), first, i, window, causal, ldf(mask, b * L + i) > 0.5, dense, scale);
   }
-  gemmNN(scratch, L, off(qkv, (b * L + first) * 3 * hd + (2 * H + h) * D), 3 * hd,
+  gemmNN(scratch, L, off(qkv, (b * L + first) * rowD + (H + kv + kh) * D), rowD,
     off(ctx, (b * L + i0) * hd + h * D), hd, e - i0, D, nk);
 }
 
@@ -831,7 +1011,7 @@ function attrelf(qkv: usize, posKey: usize, posQuery: usize, relidx: usize, mask
             stf(p, j - first, (ldf(p, j - first) + ldf(c2p, i * S + m) + ldf(p2c, (j - first) * S + m)) * inv);
           }
         }
-        softmaxRow(p, nk, off(mask, b * L), first, i, 0, qm, dense, 1);
+        softmaxRow(p, nk, off(mask, b * L), first, i, 0, 0, qm, dense, 1);
       }
       gemmNN(scratch, L, off(q, first * 3 * hd + (2 * H + h) * D), 3 * hd,
         off(ctx, b * L * hd + h * D), hd, nq, D, nk);
@@ -878,18 +1058,27 @@ function serial(stream: usize, op: usize, n: i32): void {
   const kinfo = <usize>load<u32>(stream + 16);
   const scratch = scratchOf(stream, 0);
   const code = ldi(op, 0);
-  if (code == GEMM_P || code == GEMM_NT) {
-    // a, w, bias, c, N, K, act, M
+  if (code == GEMM_P || code == GEMM_PQ || code == GEMM_PQ4 || code == GEMM_NT) {
+    // a, w, bias, c, N, K, act, M, (GEMM_PQ/PQ4: scales/meta)
     const N = ai(op, 4);
     const K = ai(op, 5);
     const m = min(n, ai(op, 7));
     if (code == GEMM_P) {
       gemmP(ap(op, 0), K, ap(op, 1), ap(op, 3), N, m, N, K);
       if (ap(op, 2) || ai(op, 6)) biasAct(ap(op, 3), N, ap(op, 2), m, N, ai(op, 6));
+    } else if (code == GEMM_PQ) {
+      gemmPQ(ap(op, 0), K, ap(op, 1), ap(op, 8), ap(op, 3), N, m, N, K, scratch);
+      if (ap(op, 2) || ai(op, 6)) biasAct(ap(op, 3), N, ap(op, 2), m, N, ai(op, 6));
+    } else if (code == GEMM_PQ4) {
+      gemmPQ4(ap(op, 0), K, ap(op, 1), ap(op, 8), ap(op, 3), N, m, N, K, scratch);
+      if (ap(op, 2) || ai(op, 6)) biasAct(ap(op, 3), N, ap(op, 2), m, N, ai(op, 6));
     } else gemmNT(ap(op, 0), K, ap(op, 1), K, ap(op, 3), N, ap(op, 2), m, N, K, 1, ai(op, 6));
   } else if (code == LN) {
     layernorm(ap(op, 0), ap(op, 1), ap(op, 2), ap(op, 3), ap(op, 4), ap(op, 5),
       ai(op, 6), ai(op, 7), af(op, 8), 0, n);
+  } else if (code == RMSNORM) {
+    rmsnorm(ap(op, 0), ap(op, 1), ap(op, 2), ap(op, 3), ap(op, 4),
+      ai(op, 5), ai(op, 6), af(op, 7), 0, n);
   } else if (code == EMBLN) {
     embln(ap(op, 0), ap(op, 1), ap(op, 2), ap(op, 3), ap(op, 4), ap(op, 5), ap(op, 6), ap(op, 7),
       ai(op, 8), ai(op, 9), ai(op, 10), ai(op, 11), af(op, 12), ai(op, 13), ai(op, 14), n);
@@ -900,17 +1089,19 @@ function serial(stream: usize, op: usize, n: i32): void {
   } else if (code == POOL) {
     pool(ap(op, 0), ap(op, 1), ap(op, 2), ai(op, 3), ai(op, 4), ai(op, 5), ai(op, 6));
   } else if (code == GEGLU) {
-    geglu(ap(op, 0), ap(op, 1), ai(op, 2), 0, n);
+    geglu(ap(op, 0), ap(op, 1), ai(op, 2), ai(op, 3), 0, n);
+  } else if (code == QKNORM) {
+    qknorm(ap(op, 0), ap(op, 1), ap(op, 2), ai(op, 3), ai(op, 4), ai(op, 5), af(op, 6), n);
   } else if (code == ROPE) {
-    rope(ap(op, 0), ap(op, 1), ai(op, 2), ai(op, 3), ai(op, 4), n);
+    rope(ap(op, 0), ap(op, 1), ai(op, 2), ai(op, 3), ai(op, 4), ai(op, 5), n);
   } else if (code == IM2COL) {
     im2col(ap(op, 0), ap(op, 1), ap(op, 2), ai(op, 3), ai(op, 4), ai(op, 5), n);
   } else if (code == ATTSCORE) {
-    attscore(ap(op, 0), ap(op, 1), kinfo, ai(op, 2), ai(op, 3), ai(op, 4), af(op, 5), n, batch);
+    attscore(ap(op, 0), ap(op, 1), kinfo, ai(op, 2), ai(op, 3), ai(op, 4), ai(op, 6), af(op, 5), n, batch);
   } else if (code == ATTSOFTMAX) {
-    attsoftmax(ap(op, 0), ap(op, 1), kinfo, ai(op, 2), ai(op, 3), ai(op, 4), n);
+    attsoftmax(ap(op, 0), ap(op, 1), kinfo, ai(op, 2), ai(op, 3), ai(op, 4), ai(op, 5), n);
   } else if (code == ATTPV) {
-    attpv(ap(op, 0), ap(op, 1), ap(op, 2), kinfo, ai(op, 3), ai(op, 4), ai(op, 5), n, batch);
+    attpv(ap(op, 0), ap(op, 1), ap(op, 2), kinfo, ai(op, 3), ai(op, 4), ai(op, 5), ai(op, 6), n, batch);
   } else if (code == ATTREL) {
     attrel(ap(op, 0), ap(op, 1), ap(op, 2), ap(op, 3), kinfo, ai(op, 4), ai(op, 5), ai(op, 6),
       ai(op, 7), ai(op, 8), ai(op, 9), n, batch);
@@ -922,7 +1113,7 @@ function serial(stream: usize, op: usize, n: i32): void {
     for (let b = 0; b < batch; b += 1) {
       for (let h = 0; h < ai(op, 4); h += 1) {
         attstdBlock(ap(op, 0), ap(op, 1), ap(op, 2), kinfo, scratch, Lo, ai(op, 4), ai(op, 5),
-          af(op, 6), ai(op, 7), n, b, h, 0, Lo);
+          ai(op, 8), af(op, 6), ai(op, 7), ai(op, 9), n, b, h, 0, Lo);
       }
     }
   } else if (code == ATTRELF) {
@@ -962,13 +1153,14 @@ const SPIN: i32 = 1 << 16;
 function itemsOf(stream: usize, ctl: usize, op: usize, n: i32): i32 {
   const code = ldi(op, 0);
   const minWork = load<i32>(cw(ctl, C_MINWORK));
-  if (code == GEMM_P) {
+  if (code == GEMM_P || code == GEMM_PQ || code == GEMM_PQ4) {
     const m = min(n, ai(op, 7));
     const N = ai(op, 4);
     if (<i64>m * <i64>N * <i64>ai(op, 5) < <i64>minWork) return 0;
+    if (code == GEMM_PQ || code == GEMM_PQ4) return cdiv(N, 16); // 16-column blocks over all rows, see work
     return cdiv(m, load<i32>(cw(ctl, C_RB))) * cdiv(N, load<i32>(cw(ctl, C_CB)));
   }
-  if (code == LN) return n >= 64 ? cdiv(n, 16) : 0;
+  if (code == LN || code == RMSNORM) return n >= 64 ? cdiv(n, 16) : 0;
   if (code == GEGLU) return n >= 16 ? cdiv(n, 8) : 0;
   if (code == ATTSTD) {
     const batch = ldi(stream, 2);
@@ -982,26 +1174,45 @@ function itemsOf(stream: usize, ctl: usize, op: usize, n: i32): i32 {
 // Item i of an op on thread tid.
 function work(stream: usize, ctl: usize, op: usize, n: i32, i: i32, tid: i32): void {
   const code = ldi(op, 0);
-  if (code == GEMM_P) {
+  if (code == GEMM_P || code == GEMM_PQ || code == GEMM_PQ4) {
     const N = ai(op, 4);
     const K = ai(op, 5);
     const m = min(n, ai(op, 7));
-    const rb = load<i32>(cw(ctl, C_RB));
-    const cb = load<i32>(cw(ctl, C_CB));
+    // GEMM_PQ/PQ4 (H5): an item is a 16-column block over all m rows, so each packed panel is decoded
+    // once per call, not once per row block. Each output still sums over k in gemmP's order.
+    const pq = code == GEMM_PQ || code == GEMM_PQ4;
+    const rb = pq ? m : load<i32>(cw(ctl, C_RB));
+    const cb = pq ? 16 : load<i32>(cw(ctl, C_CB));
     const nc = cdiv(N, cb);
     const r0 = (i / nc) * rb;
     const c0 = (i % nc) * cb;
     const rr = min(rb, m - r0);
     const cc = min(cb, N - c0);
     const c = ap(op, 3) + (<usize>(r0 * N + c0) << 2);
-    gemmP(ap(op, 0) + (<usize>(r0 * K) << 2), K, ap(op, 1) + <usize>(c0 >> 4) * (<usize>K << 6), c, N, rr, cc, K);
+    const a = ap(op, 0) + (<usize>(r0 * K) << 2);
+    if (code == GEMM_P) {
+      gemmP(a, K, ap(op, 1) + <usize>(c0 >> 4) * (<usize>K << 6), c, N, rr, cc, K);
+    } else if (code == GEMM_PQ) {
+      // a panel of int8 is K x 16 bytes, its scales (K + 31) / 32 groups of 64 bytes
+      const G = (K + 31) >> 5;
+      gemmPQ(a, K, ap(op, 1) + <usize>(c0 >> 4) * (<usize>K << 4), ap(op, 8) + <usize>(c0 >> 4) * (<usize>G << 6),
+        c, N, rr, cc, K, scratchOf(stream, tid));
+    } else {
+      // a panel of q4-g32 is K x 8 bytes, its meta (K + 31) / 32 groups of 128 bytes
+      const G = (K + 31) >> 5;
+      gemmPQ4(a, K, ap(op, 1) + <usize>(c0 >> 4) * (<usize>K << 3), ap(op, 8) + <usize>(c0 >> 4) * (<usize>G << 7),
+        c, N, rr, cc, K, scratchOf(stream, tid));
+    }
     const bias = ap(op, 2);
     if (bias || ai(op, 6)) biasAct(c, N, bias ? bias + (<usize>c0 << 2) : 0, rr, cc, ai(op, 6));
   } else if (code == LN) {
     layernorm(ap(op, 0), ap(op, 1), ap(op, 2), ap(op, 3), ap(op, 4), ap(op, 5),
       ai(op, 6), ai(op, 7), af(op, 8), i * 16, min(n, i * 16 + 16));
+  } else if (code == RMSNORM) {
+    rmsnorm(ap(op, 0), ap(op, 1), ap(op, 2), ap(op, 3), ap(op, 4),
+      ai(op, 5), ai(op, 6), af(op, 7), i * 16, min(n, i * 16 + 16));
   } else if (code == GEGLU) {
-    geglu(ap(op, 0), ap(op, 1), ai(op, 2), i * 8, min(n, i * 8 + 8));
+    geglu(ap(op, 0), ap(op, 1), ai(op, 2), ai(op, 3), i * 8, min(n, i * 8 + 8));
   } else if (code == ATTSTD) {
     const batch = ldi(stream, 2);
     const L = ai(op, 3);
@@ -1012,7 +1223,7 @@ function work(stream: usize, ctl: usize, op: usize, n: i32, i: i32, tid: i32): v
     const h = (i / nb) % H;
     const q0 = (i % nb) * qb;
     attstdBlock(ap(op, 0), ap(op, 1), ap(op, 2), <usize>load<u32>(stream + 16), scratchOf(stream, tid),
-      L, H, ai(op, 5), af(op, 6), ai(op, 7), n, b, h, q0, q0 + qb);
+      L, H, ai(op, 5), ai(op, 8), af(op, 6), ai(op, 7), ai(op, 9), n, b, h, q0, q0 + qb);
   } else if (code == ATTRELF) {
     const H = ai(op, 7);
     attrelf(ap(op, 0), ap(op, 1), ap(op, 2), ap(op, 3), ap(op, 4), ap(op, 5), <usize>load<u32>(stream + 16),

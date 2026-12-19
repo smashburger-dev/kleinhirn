@@ -1,7 +1,8 @@
 // R4 Stufe 4 load bench (browser side): time from EncoderModel.load to the first result,
 // then single calls on further golden cases, which stand in for new texts (rows mode fetches
 // their word rows on the call). Result on window.khR4Load, read by bench/run-r4-load.mjs.
-// Query: ?model=<slug>&precision=f16|f32[&words=full|rows|progressive][&calls=20][&warm=0]
+// Query: ?model=<slug>&precision=f16|f32|q8[&f16Activations=0][&words=full|rows|progressive][&q8=decode][&calls=20][&warm=0]
+// q8 (R5) reads the q8 folder through the f16 manifest URL; f16Activations=0 forces f32 activations.
 // warm: rounds over the same cases again after the new-text calls; every row is then in memory (G6).
 // words is passed to the engine only when given: the pre-R4 engine (adac8a0) has no such option.
 
@@ -30,7 +31,9 @@ interface R4Load {
 const params = new URLSearchParams(location.search);
 const model = params.get('model') ?? '';
 const precision = params.get('precision') ?? 'f16';
+const f16Activations = params.get('f16Activations') !== '0';
 const wordsParam = params.get('words');
+const q8Param = params.get('q8'); // R5: q8=decode|int8 sets webgpuQ8; absent: the library default
 const calls = Number(params.get('calls') ?? 20);
 const warm = Number(params.get('warm') ?? 0);
 
@@ -52,15 +55,19 @@ function byteSplit(): Bytes {
 
 async function main(): Promise<void> {
   const dir = `/models/k28/${model}`;
-  const manifest = (await (await fetch(`${dir}/${precision}/manifest.json`)).json()) as { task: string };
+  // q8 has its own folder, but EncoderModel maps the f16 manifest URL to it (R5 API); the task is the same
+  const folder = precision === 'q8' ? 'f16' : precision;
+  const manifest = (await (await fetch(`${dir}/${folder}/manifest.json`)).json()) as { task: string };
   const golden = (await (await fetch(`/tests/golden/k28/${model}/${manifest.task}.json`)).json()) as Golden;
   const inputOf = (i: Item) => ({ inputIds: i.input_ids, typeIds: i.token_type_ids });
 
   const t0 = performance.now();
   const enc = await EncoderModel.load({
-    manifestUrl: `${dir}/${precision}/manifest.json`, precision: precision as 'f16' | 'f32',
+    manifestUrl: `${dir}/${folder}/manifest.json`, precision: precision as 'f16' | 'f32' | 'q8',
     buckets: [128, 512], limits: 'minimum',
+    ...(f16Activations ? {} : { f16Activations: false }),
     ...(wordsParam ? { words: wordsParam as 'full' | 'rows' | 'progressive' } : {}),
+    ...(q8Param === 'decode' || q8Param === 'int8' ? { webgpuQ8: q8Param } : {}),
   }) as EncoderModel;
   const loadMs = performance.now() - t0;
 

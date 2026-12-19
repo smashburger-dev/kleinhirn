@@ -6,6 +6,8 @@ import type { WordsDesc } from './words-format.ts';
 
 export interface TensorDesc {
   name: string;
+  // 'f16' | 'f32'; R5: 'q8' (int8 [N, K] row-major, byteLength N * K) with its scales in a sibling
+  // entry `<name>.scales` (dtype 'f16', shape [N, ceil(K / 32)], scalesOf: <name>)
   dtype: string;
   shape: number[];
   shard: number;
@@ -14,6 +16,20 @@ export interface TensorDesc {
   keepOnCpu?: boolean;
   rowStart?: number;
   rowEnd?: number;
+  scalesOf?: string;
+}
+
+// R5/v2: how a q8 or q4 manifest was quantized and what it passed.
+export interface QuantDesc {
+  scheme: 'q8-g32' | 'q4-g32';
+  group: 32;
+  scaleDtype: 'f16';
+  source: 'f32' | 'f16';
+  // R5 stage 3b (Festlegung 6): DeBERTa pos_key and pos_query are not stored; the manifest holds
+  // rel.ln (LayerNorm of the relative embeddings) and the engine projects it at load
+  // (src/plan/positions.ts).
+  positions?: 'load';
+  gate?: Record<string, unknown>;
 }
 
 export interface Manifest {
@@ -32,7 +48,9 @@ export interface Manifest {
   maxLength?: number;
   // K28.S3: the f16 manifest of a model whose f16 gate failed because of f16 storage (simulated)
   // names f32 here. EncoderModel.load with precision 'auto' then reads the f32 manifest beside it.
-  recommendedPrecision?: 'f32';
+  // R5: an f16 manifest whose q8 sibling passed the gates names 'q8'.
+  recommendedPrecision?: 'f32' | 'q8';
+  quant?: QuantDesc;
   tensors: TensorDesc[];
   shards: { file: string; bytes: number; sha256: string }[];
   // version 3 (R4): the word table, one row per token id with a checksum, in words.bin
@@ -53,6 +71,7 @@ export interface LoadedWeights {
     embedJoinMs: number;
     wordsFetchMs: number;
     wordsSha256Ms: number;
+    decodeMs?: number; // R5 webgpuQ8 'decode' (q8Decode)
   };
 }
 
@@ -116,21 +135,39 @@ export interface ResolvedManifest {
   note?: string;
 }
 
-// precision 'auto' (or none) with an f16 manifest that recommends f32: the f32 manifest in the sibling
-// directory (.../f16/manifest.json -> .../f32/manifest.json), else the f16 manifest plus a note.
+// precision 'auto' (or none) with a manifest that recommends f32 or q8: the sibling manifest in the
+// sibling directory (.../f16/manifest.json -> .../f32/manifest.json; .../f16/ or .../f32/ -> .../q8/),
+// else the given manifest plus a note. precision 'q8' maps .../f16/ or .../f32/ to .../q8/ (a failed
+// fetch throws); the other explicit precisions keep the manifest they are given.
 export async function resolveManifest(
-  url: string, precision: 'auto' | 'f16' | 'f32' | undefined, first: Manifest,
+  url: string, precision: 'auto' | 'q4' | 'q8' | 'f16' | 'f32' | undefined, first: Manifest,
   fetcher: (u: string) => Promise<Manifest> = fetchManifest,
 ): Promise<ResolvedManifest> {
-  if ((precision ?? 'auto') !== 'auto' || first.recommendedPrecision !== 'f32') return { url, manifest: first };
-  const alt = url.replace(/\/f16\/manifest\.json(\?.*)?$/, '/f32/manifest.json$1');
+  if (precision === 'q4' || precision === 'q8') {
+    // .../f16/ or .../f32/ -> .../q4/ or .../q8/; any other URL keeps its manifest
+    const alt = url.replace(/\/(f16|f32)\/manifest\.json(\?.*)?$/, `/${precision}/manifest.json$2`);
+    return { url: alt, manifest: alt === url ? first : await fetcher(alt) };
+  }
+  if ((precision ?? 'auto') !== 'auto') return { url, manifest: first };
+  if (first.recommendedPrecision === 'q8') return siblingManifest(url, first, 'q8', fetcher);
+  if (first.recommendedPrecision === 'f32') return siblingManifest(url, first, 'f32', fetcher);
+  return { url, manifest: first };
+}
+
+// q8/q4 also map an f32 URL (the WASM path loads the f32 manifest first); f32 maps only f16 URLs.
+async function siblingManifest(
+  url: string, first: Manifest, dir: 'f32' | 'q8' | 'q4', fetcher: (u: string) => Promise<Manifest>,
+): Promise<ResolvedManifest> {
+  const from = dir === 'q8' || dir === 'q4' ? /\/(f16|f32)\/manifest\.json(?=\?|$)/ : /\/f16\/manifest\.json(?=\?|$)/;
+  const alt = url.replace(from, `/${dir}/manifest.json`);
   if (alt === url) {
-    return { url, manifest: first, note: 'manifest recommends f32, but its URL is not .../f16/manifest.json' };
+    const want = dir === 'q8' || dir === 'q4' ? '.../f16/ or .../f32/manifest.json' : '.../f16/manifest.json';
+    return { url, manifest: first, note: `manifest recommends ${dir}, but its URL is not ${want}` };
   }
   try {
     return { url: alt, manifest: await fetcher(alt) };
   } catch (e) {
-    return { url, manifest: first, note: `manifest recommends f32, f32 manifest not available: ${String(e instanceof Error ? e.message : e)}` };
+    return { url, manifest: first, note: `manifest recommends ${dir}, ${dir} manifest not available: ${String(e instanceof Error ? e.message : e)}` };
   }
 }
 

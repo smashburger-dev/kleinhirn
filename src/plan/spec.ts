@@ -4,10 +4,10 @@
 
 export type Family =
   | 'bert' | 'electra' | 'roberta' | 'xlm-roberta' | 'distilbert'
-  | 'deberta-v2' | 'modernbert';
+  | 'deberta-v2' | 'modernbert' | 'neobert' | 'eurobert' | 'qwen3';
 export type Act = 'gelu' | 'relu' | 'tanh' | 'silu';
 export type ClassifyProblem = 'single' | 'multi' | 'regression';
-export interface Norm { eps: number; bias: boolean }
+export interface Norm { eps: number; bias: boolean; kind?: 'layernorm' | 'rmsnorm' }
 
 export interface ModelSpec {
   family: Family;
@@ -32,10 +32,15 @@ export interface ModelSpec {
     // DistilBERT with sinusoidal_pos_embds: the position table is computed, not
     // learned; the converter generates it when the checkpoint lacks it.
     sinusoidal?: boolean;
+    // Skip embedding norm (decoder-only prefill models like Qwen3).
+    skipNorm?: boolean;
   };
   attention: {
     kind: 'standard' | 'deberta-relative';
     bias: boolean;
+    kvHeads?: number; // GQA: number of K/V heads (defaults to heads)
+    causal?: boolean; // true = lower-triangular mask (j <= il)
+    qkNorm?: boolean; // true = per-head RMSNorm on q and k before RoPE (Qwen3)
     // Informational. The builder computes the kernel constant with the
     // expressions of the engine before K28, because a different but
     // equivalent expression can change the last bit of the override.
@@ -51,7 +56,7 @@ export interface ModelSpec {
     finalNorm: boolean;
     norm: Norm;
   };
-  ffn: { kind: 'mlp' | 'geglu'; act: Act; bias: boolean };
+  ffn: { kind: 'mlp' | 'geglu' | 'swiglu'; act: Act; bias: boolean };
   // DeBERTa-v2 convolution after layer 0 (conv_kernel_size > 0): a 1-D convolution over the
   // encoder input, activation, added to the layer 0 output, LayerNorm. One group only.
   conv?: { kernel: number; act: Act };
@@ -82,12 +87,16 @@ export type HeadSpec =
   // token classification: the steps run on every row
   | { type: 'token'; steps: HeadStep[]; classes: number }
   // embeddings: pooling as in sentence-transformers, optional Dense modules
-  | { type: 'embed'; pool: 'mean' | 'cls' | 'max'; steps: HeadStep[]; normalize: boolean };
+  | { type: 'embed'; pool: 'mean' | 'cls' | 'max'; steps: HeadStep[]; normalize: boolean }
+  // Prefill-only decision mode: pool (last valid token for causal LLMs, or first),
+  // then score against C dynamic candidate rows [C, H] supplied at call time (sparse lm_head).
+  | { type: 'decision'; pool: 'last' | 'first'; candidates: number };
 
 // Tensor names one family reads for its encoder layers. Absent entries mean
 // the tensor does not exist (bias-free layers bind the shared zero buffer).
 export interface LayerTensors {
   qkvW: string; qkvB?: string;
+  qNormW?: string; kNormW?: string;
   posKey?: string; posQuery?: string;
   attnOutW: string; attnOutB?: string;
   attnNormW?: string; attnNormB?: string;
@@ -174,10 +183,21 @@ export function tensorNamesFor(family: Family, spec?: ModelSpec): TensorNames {
   if (family === 'deberta-v2') {
     return spec?.conv ? { ...DEBERTA_TENSORS, conv: DEBERTA_CONV_TENSORS } : DEBERTA_TENSORS;
   }
-  if (family === 'modernbert') {
+  if (family === 'modernbert' || family === 'neobert' || family === 'eurobert' || family === 'qwen3') {
     if (!spec) return MODERNBERT_TENSORS;
-    return modernbertTensors({
+    const base = modernbertTensors({
       attention: spec.attention.bias, mlp: spec.ffn.bias, norm: spec.block.norm.bias });
+    if (spec.attention.qkNorm) {
+      return {
+        ...base,
+        layer: (l) => ({
+          ...base.layer(l),
+          qNormW: `layers.${l}.q_norm.weight`,
+          kNormW: `layers.${l}.k_norm.weight`,
+        }),
+      };
+    }
+    return base;
   }
   throw new Error(`no tensor names for family ${family}`);
 }

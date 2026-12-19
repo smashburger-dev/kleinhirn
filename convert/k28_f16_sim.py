@@ -38,13 +38,26 @@ def r(x):
         return np.asarray(x, dtype=f32).astype(np.float16).astype(f32)
 
 
+def load_words(path: Path, desc: dict) -> np.ndarray:
+    """words.bin (R4): rows of width values in the manifest dtype, each followed by a 32-bit checksum."""
+    raw = (path / desc["file"]).read_bytes()
+    if len(raw) != desc["bytes"]:
+        raise ValueError(f"{path / desc['file']}: size differs from the manifest")
+    item = 2 if desc["dtype"] == "f16" else 4
+    arr = np.frombuffer(raw, dtype=np.float16 if item == 2 else np.float32)
+    return arr.reshape(desc["rows"], desc["rowBytes"] // item)[:, :desc["width"]].astype(f32)
+
+
 def load_f16(path: Path) -> tuple[dict, dict[str, np.ndarray]]:
-    """name -> float32 array of the f16 tensors; embedding row chunks joined by rowStart."""
+    """name -> float32 array of the f16 tensors; embedding row chunks joined by rowStart.
+    Version 3 manifests keep the word table in words.bin (field words, R4)."""
     manifest, entries = F.load_raw(path, "f16")
     tensors: dict[str, np.ndarray] = {}
     for t, arr in entries:
         arr = arr.astype(f32)
         tensors[t["name"]] = np.concatenate([tensors[t["name"]], arr]) if t["name"] in tensors else arr
+    if "words" in manifest:
+        tensors["embeddings.word.weight"] = load_words(path, manifest["words"])
     return manifest, tensors
 
 

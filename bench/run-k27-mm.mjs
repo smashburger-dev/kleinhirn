@@ -2,6 +2,7 @@
 // Chromium with --enable-webgpu-developer-features (fine timestamps), one runs.tsv line
 // (change k27-mm, kept diagnostic), result in bench/results/k27-mm-<tag>.json.
 // Usage: node bench/run-k27-mm.mjs <tag> <variants> [shapes] [port]
+// Variants: <kernel>, <kernel>@S (split-K), <kernel>:q8 or q8*.wgsl (int8 weights, see k27-mm.ts).
 
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';

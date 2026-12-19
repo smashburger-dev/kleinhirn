@@ -35,7 +35,7 @@ export function model(id = 'sentence-transformers/all-MiniLM-L6-v2', precision =
     : new Uint16Array(8 * spec.embeddingSize);
   const weights = { tensors: gpu.weights(), manifest: { tensors: [] }, gpuBytes: 0 };
   const words = legacyTable(embeddings.buffer, precision, spec.embeddingSize);
-  const engine = Reflect.construct(EncoderModel, [new GpuBackend({ device: gpu.device }, weights), words, spec, head, task, precision]);
+  const engine = Reflect.construct(EncoderModel, [new GpuBackend({ device: gpu.device }, weights), words, spec, head, task, precision, precision]);
   for (const length of lengths) engine.plans.set(length, engine.makePlan(length, 1));
   return { engine, gpu, destroyed, destroyedWrites, spec, head };
 }

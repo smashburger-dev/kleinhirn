@@ -64,12 +64,15 @@ test('workgroup storage stays within 16 KiB on every bucket', () => {
     'attsoftrel.wgsl': () => 64 * 4,                 // red[64]
     'attpv.wgsl': () => 2 * 256 * 16 + 8,            // K27, f32 plans, keyFirst, keyLast
     'mbflash.wgsl': () => 2 * 512 * 16,              // sk + sv vec4 tiles, f32 plans (K27)
+    'flash2.wgsl': () => (256 + 256) * 16 + (1024 + 128) * 4 + 8, // sa + sw + sp + sred + keyFirst/Last
     'mmtile.wgsl': () => (256 + 512) * 16,          // sa + sw vec4 tiles, f32 plans (K27)
     'mmtile16.wgsl': () => (128 + 256) * 16,        // sa + sw vec4 tiles, f32 plans (K27)
     'mmtile8.wgsl': () => (64 + 256) * 16,          // sa + sw vec4 tiles, f32 plans (K27)
+    'mmvec.wgsl': () => 128 * 4,                    // red[128]
     'attention.wgsl': (L: number) => L * 4 + 64 * 4, // scores[L] + red[64]
     'mbattention.wgsl': (L: number) => L * 4 + 64 * 4, // scores[L] + red[64]
     'layernorm.wgsl': () => 768 * 4 + 64 * 4,        // xs[N] at the widest list model + red[64]
+    'rmsnorm.wgsl': () => 768 * 4 + 64 * 4,          // xs[N] at the widest list model + red[64]
     'gather.wgsl': () => 0,
     'masklogits.wgsl': () => 0,
     'rope.wgsl': () => 0,
@@ -77,6 +80,7 @@ test('workgroup storage stays within 16 KiB on every bucket', () => {
     'add.wgsl': () => 0,
     'embln.wgsl': () => 768 * 4 + 64 * 4,            // xs[N] at the widest list model + red[64]
     'pool.wgsl': () => 0,
+    'qknorm.wgsl': () => 64 * 4,                     // red[64]
   };
   for (const [name, bytes] of Object.entries(perKernel)) {
     for (const L of BUCKETS) {

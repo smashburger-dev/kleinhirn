@@ -46,6 +46,9 @@ export interface TensorEntry {
   rowEnd?: number;
 }
 
+// Entries of q8 manifests (R5): the int8 matrices and their f16 scales, see tools/r5_q8.ts.
+export type PackedEntry = Omit<TensorEntry, 'dtype'> & { dtype: 'f32' | 'f16' | 'q8' | 'q4'; scalesOf?: string };
+
 // format kleinhirn-weights-2, version 3: the word table lives in words.bin (R4).
 export type ConvertManifest = Record<string, unknown> & { version: 3; words: WordsDesc };
 
@@ -72,14 +75,17 @@ export function sinusoidalTable(rows: number, dim: number): Float32Array {
 // DeBERTa relative attention with share_att_key: the position projections of one layer are the
 // key or query projection applied to LayerNorm(rel_embeddings). float64 throughout, rounded once
 // to float32 (K28.6: the f16 manifest then casts that float32 value like any other tensor).
-export function relProjection(file: StFile, d: RelProjection, cache: Map<string, Float64Array>): Float32Array {
+export type RelNorm = Pick<RelProjection, 'rel' | 'relNormW' | 'relNormB' | 'rows' | 'eps'>;
+
+// LayerNorm of the first d.rows rows of rel_embeddings, float64 with a two-pass variance and the
+// eps of the block (R5 stage 3b: rel.ln of a q8 manifest is this, rounded to f32 and then f16).
+// Row-major [rows, width]; the cache shares it between the layers of one checkpoint.
+export function relLayerNorm(file: StFile, d: RelNorm, cache: Map<string, Float64Array>): Float64Array {
   const relInfo = file.tensors.get(d.rel);
-  const wInfo = file.tensors.get(d.projW);
-  if (!relInfo || !wInfo) throw new Error(`relative projection: ${d.rel} or ${d.projW} is missing`);
+  if (!relInfo) throw new Error(`relative LayerNorm: ${d.rel} is missing`);
   const [rows, width] = [d.rows, relInfo.shape[1]];
-  const [out, inp] = wInfo.shape;
-  if (relInfo.shape[0] < rows || inp !== width) {
-    throw new Error(`relative projection: rel_embeddings ${relInfo.shape.join('x')}, ${d.projW} ${wInfo.shape.join('x')}, ${rows} rows needed`);
+  if (relInfo.shape[0] < rows) {
+    throw new Error(`relative LayerNorm: rel_embeddings ${relInfo.shape.join('x')}, ${rows} rows needed`);
   }
   const key = `${d.rel}|${d.relNormW}|${d.eps}`;
   let ln = cache.get(key);
@@ -102,6 +108,19 @@ export function relProjection(file: StFile, d: RelProjection, cache: Map<string,
     }
     cache.set(key, ln);
   }
+  return ln;
+}
+
+export function relProjection(file: StFile, d: RelProjection, cache: Map<string, Float64Array>): Float32Array {
+  const relInfo = file.tensors.get(d.rel);
+  const wInfo = file.tensors.get(d.projW);
+  if (!relInfo || !wInfo) throw new Error(`relative projection: ${d.rel} or ${d.projW} is missing`);
+  const [rows, width] = [d.rows, relInfo.shape[1]];
+  const [out, inp] = wInfo.shape;
+  if (relInfo.shape[0] < rows || inp !== width) {
+    throw new Error(`relative projection: rel_embeddings ${relInfo.shape.join('x')}, ${d.projW} ${wInfo.shape.join('x')}, ${rows} rows needed`);
+  }
+  const ln = relLayerNorm(file, d, cache);
   const w = readF32(file, d.projW);
   const b = readF32(file, d.projB);
   const result = new Float32Array(rows * out);
@@ -211,9 +230,23 @@ function castBytes(name: string, data: Float32Array, dtype: 'f32' | 'f16'): Uint
 
 export interface ShardInput {
   name: string;
-  dtype: 'f32' | 'f16';
+  dtype: 'f32' | 'f16' | 'q8' | 'q4';
   shape: number[];
   bytes: Uint8Array;
+  // Further entry fields (scalesOf, rowStart, keepOnCpu ...), written after byteLength.
+  extra?: Record<string, unknown>;
+}
+
+// A q8 or q4 tensor takes a multiple of 4 bytes in its shard: the kernels read it as array<u32>.
+function reserved(it: ShardInput): number {
+  return it.dtype === 'q8' || it.dtype === 'q4' ? Math.ceil(it.bytes.length / 4) * 4 : it.bytes.length;
+}
+
+const CORE_FIELDS = new Set(['name', 'dtype', 'shape', 'shard', 'offset', 'byteLength']);
+
+// The entry fields of a manifest entry that packShards does not place (rowStart, keepOnCpu ...).
+export function extraFields(entry: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(entry).filter(([k]) => !CORE_FIELDS.has(k)));
 }
 
 // Shard and offset of each tensor, in order, and the length of each shard: tensors at 256-byte
@@ -244,13 +277,18 @@ export function placeTensors(sizes: number[]): { at: { shard: number; offset: nu
   return { at, lengths };
 }
 
+// Entries with dtype 'q8' are typed as PackedEntry by the caller (tools/r5_q8.ts); the cast keeps
+// the f32/f16 callers (tools/r4_words.ts) on TensorEntry.
 export function packShards(items: ShardInput[]): { entries: TensorEntry[]; shards: Uint8Array[] } {
-  const placed = placeTensors(items.map((it) => it.bytes.length));
+  const placed = placeTensors(items.map(reserved));
   const shards = placed.lengths.map((n) => new Uint8Array(n));
-  const entries: TensorEntry[] = items.map((it, i) => {
+  const entries = items.map((it, i) => {
     const { shard, offset } = placed.at[i];
     shards[shard].set(it.bytes, offset);
-    return { name: it.name, dtype: it.dtype, shape: it.shape, shard, offset, byteLength: it.bytes.length };
+    return {
+      name: it.name, dtype: it.dtype, shape: it.shape, shard, offset, byteLength: it.bytes.length,
+      ...it.extra,
+    } as TensorEntry;
   });
   return { entries, shards };
 }

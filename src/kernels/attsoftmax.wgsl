@@ -7,6 +7,7 @@
 override L: u32 = 128u;
 override H: u32 = 12u;
 override WINDOW: u32 = 0u; // 0 = global attention
+override CAUSAL: u32 = 0u; // 1 = j <= il
 
 @group(0) @binding(0) var<storage, read> mask: array<f32>;
 @group(0) @binding(1) var<storage, read_write> scores: array<f32>;
@@ -14,6 +15,7 @@ override WINDOW: u32 = 0u; // 0 = global attention
 var<workgroup> red: array<f32, 64>;
 
 fn keep(il: u32, j: u32, kbase: u32) -> bool {
+  if (CAUSAL > 0u && j > il) { return false; }
   var k = mask[kbase + j] > 0.5;
   if (WINDOW > 0u) {
     let dist = select(il - j, j - il, j > il);
