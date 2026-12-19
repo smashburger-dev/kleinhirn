@@ -1,0 +1,5736 @@
+{
+ "workorder": "docs/R1_WORKORDER.md",
+ "date": "2026-12-19T17:57:27.965Z",
+ "commit": "cbeceeb",
+ "gzipB": {
+  "kleinhirn": 17868,
+  "ortByBuild": {
+   "webgpu": 7165493,
+   "jspi": 4467935,
+   "jsep": 7015971
+  }
+ },
+ "cellsPerEngine": 216,
+ "ok": {
+  "kleinhirn": 36,
+  "ort": 36
+ },
+ "probe": {
+  "chromium": {
+   "label": "chromium-151.0.7922.34",
+   "webgpu": true,
+   "shaderF16": true,
+   "isolated": true,
+   "timerStepMs": 0.004999995231628418,
+   "blockSize": 1,
+   "automationError": null
+  },
+  "webkit": {
+   "label": "webkit-26.5",
+   "webgpu": true,
+   "shaderF16": true,
+   "isolated": true,
+   "timerStepMs": 0.01999999999999602,
+   "blockSize": 1,
+   "automationError": null
+  },
+  "firefox": {
+   "label": "firefox-153.0",
+   "webgpu": true,
+   "shaderF16": true,
+   "isolated": true,
+   "timerStepMs": 0.01999999999998181,
+   "blockSize": 1,
+   "automationError": null
+  },
+  "safari": {
+   "label": "safari-27.0.1",
+   "webgpu": true,
+   "shaderF16": true,
+   "isolated": true,
+   "timerStepMs": 0.01999999999999602,
+   "blockSize": 1,
+   "automationError": null
+  }
+ },
+ "threadWarnings": [],
+ "table": [
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 3,
+    "p95Ms": 3.1850000619888306,
+    "downloadMb": 44.30880355834961,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 195,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999987954659761,
+      "maxAbsDiff": 0.0018782615661621094
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.0005690567195415497,
+      "minCosine": 0.9999987334398686
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-MiniLM-128-webgpu-f16-1797695275114",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-MiniLM-128-webgpu-f16-1797695275114.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 5.150000035762787,
+    "p95Ms": 5.414999961853027,
+    "downloadMb": 71.81337833404541,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 195,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999604913980897,
+       "maxAbsDiff": 0.008873581886291504
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.002430543303489685,
+       "minCosine": 0.9999801286919865
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "std",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-MiniLM-128-webgpu-f16-std-webgpu-c1-1797695277220",
+    "file": "bench/results/v2ort131-table-chromium-ort-MiniLM-128-webgpu-f16-std-webgpu-c1-1797695277220.json",
+    "shortSample": false
+   },
+   "factor": 1.7166666785875957
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 9.125,
+    "p95Ms": 9.334999918937683,
+    "downloadMb": 44.30880355834961,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999987954659761,
+      "maxAbsDiff": 0.0018782615661621094
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.0004779454320669174,
+      "minCosine": 0.9999987229830654
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-MiniLM-512-webgpu-f16-1797695289739",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-MiniLM-512-webgpu-f16-1797695289739.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 11.504999995231628,
+    "p95Ms": 11.815000057220459,
+    "downloadMb": 71.81923770904541,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999604913980897,
+       "maxAbsDiff": 0.008873581886291504
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.0022488757967948914,
+       "minCosine": 0.999978180133133
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "std",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-MiniLM-512-webgpu-f16-std-webgpu-c1-1797695282530",
+    "file": "bench/results/v2ort131-table-chromium-ort-MiniLM-512-webgpu-f16-std-webgpu-c1-1797695282530.json",
+    "shortSample": false
+   },
+   "factor": 1.2608219172856578
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 1.9749999642372131,
+    "p95Ms": 2.71999990940094,
+    "downloadMb": 44.30880355834961,
+    "peakMemMib": 163,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999987954659761,
+      "maxAbsDiff": 0.0018782615661621094
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-MiniLM-real-webgpu-f16-1797695293203",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-MiniLM-real-webgpu-f16-1797695293203.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 5.0899999141693115,
+    "p95Ms": 5.399999976158142,
+    "downloadMb": 114.94071102142334,
+    "peakMemMib": 905,
+    "memNote": null,
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999604913980897,
+       "maxAbsDiff": 0.008873581886291504
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "std",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-MiniLM-real-webgpu-f16-std-webgpu-c1-1797695295175",
+    "file": "bench/results/v2ort131-table-chromium-ort-MiniLM-real-webgpu-f16-std-webgpu-c1-1797695295175.json",
+    "shortSample": false
+   },
+   "factor": 2.5772151930823846
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 13.087499976158142,
+    "p95Ms": 13.799999952316284,
+    "downloadMb": 239.36641883850098,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 165,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.00396120548248291
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.004707694053649902,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 6,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-RoBERTa-base-128-webgpu-f16-1797695323209",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-RoBERTa-base-128-webgpu-f16-1797695323209.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 17.664999961853027,
+    "p95Ms": 18,
+    "downloadMb": 259.1835107803345,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 165,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.04409843683242798
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.07142806053161621,
+       "argmaxAgreement": 0.99,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 6,
+       "tieFlips": 1
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "std",
+     "build": "jspi",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-RoBERTa-base-128-webgpu-f16-std-jspi-c1-1797695314928",
+    "file": "bench/results/v2ort131-table-chromium-ort-RoBERTa-base-128-webgpu-f16-std-jspi-c1-1797695314928.json",
+    "shortSample": false
+   },
+   "factor": 1.3497612220847253
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 47.99500000476837,
+    "p95Ms": 50.014999985694885,
+    "downloadMb": 239.36641883850098,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.00396120548248291
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.0036278367042541504,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 1,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-RoBERTa-base-512-webgpu-f16-1797695328727",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-RoBERTa-base-512-webgpu-f16-1797695328727.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 55.25,
+    "p95Ms": 57.31500005722046,
+    "downloadMb": 269.56854915618896,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.04409843683242798
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.07879376411437988,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 1,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "std",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-RoBERTa-base-512-webgpu-f16-std-webgpu-c1-1797695339190",
+    "file": "bench/results/v2ort131-table-chromium-ort-RoBERTa-base-512-webgpu-f16-std-webgpu-c1-1797695339190.json",
+    "shortSample": false
+   },
+   "factor": 1.1511615792168108
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 7.340000033378601,
+    "p95Ms": 47.7150000333786,
+    "downloadMb": 239.36641883850098,
+    "peakMemMib": 461,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.00396120548248291
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-RoBERTa-base-real-webgpu-f16-1797695370506",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-RoBERTa-base-real-webgpu-f16-1797695370506.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 21.634999990463257,
+    "p95Ms": 68.90500009059906,
+    "downloadMb": 259.2787971496582,
+    "peakMemMib": 1521,
+    "memNote": null,
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.04116874933242798
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "std",
+     "build": "jspi",
+     "capture": false,
+     "dynamic": true
+    },
+    "runId": "v2ort131-table-chromium-ort-RoBERTa-base-real-webgpu-f16-std-jspi-c0-dyn-1797695361073",
+    "file": "bench/results/v2ort131-table-chromium-ort-RoBERTa-base-real-webgpu-f16-std-jspi-c0-dyn-1797695361073.json",
+    "shortSample": false
+   },
+   "factor": 2.9475476692204685
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 5.555000007152557,
+    "p95Ms": 5.810000061988831,
+    "downloadMb": 228.27735328674316,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 197,
+      "of": 200,
+      "finite": true,
+      "queries": 17,
+      "bestPassageAgreement": 1,
+      "maxAbsLogitDiff": 0.01606273651123047
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.009203910827636719
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-mMiniLM-128-webgpu-f16-1797695374965",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-mMiniLM-128-webgpu-f16-1797695374965.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 9.64000004529953,
+    "p95Ms": 9.819999933242798,
+    "downloadMb": 269.09564208984375,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 197,
+       "of": 200,
+       "finite": true,
+       "queries": 17,
+       "bestPassageAgreement": 1,
+       "maxAbsLogitDiff": 0.06290674209594727
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.0692896842956543
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "std",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-mMiniLM-128-webgpu-f16-std-webgpu-c1-1797695378432",
+    "file": "bench/results/v2ort131-table-chromium-ort-mMiniLM-128-webgpu-f16-std-webgpu-c1-1797695378432.json",
+    "shortSample": false
+   },
+   "factor": 1.7353735432740183
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 17.282499969005585,
+    "p95Ms": 17.50499999523163,
+    "downloadMb": 228.27735328674316,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "queries": 20,
+      "bestPassageAgreement": 1,
+      "maxAbsLogitDiff": 0.01606273651123047
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.01925039291381836
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-mMiniLM-512-webgpu-f16-1797695411123",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-mMiniLM-512-webgpu-f16-1797695411123.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 22.087500035762787,
+    "p95Ms": 22.4099999666214,
+    "downloadMb": 258.72232246398926,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "queries": 20,
+       "bestPassageAgreement": 1,
+       "maxAbsLogitDiff": 0.08169126510620117
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.13168573379516602
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "std",
+     "build": "jspi",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-mMiniLM-512-webgpu-f16-std-jspi-c1-1797695385816",
+    "file": "bench/results/v2ort131-table-chromium-ort-mMiniLM-512-webgpu-f16-std-jspi-c1-1797695385816.json",
+    "shortSample": false
+   },
+   "factor": 1.2780269101909147
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 4.012499988079071,
+    "p95Ms": 4.864999890327454,
+    "downloadMb": 228.27735328674316,
+    "peakMemMib": 514,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "queries": 20,
+      "bestPassageAgreement": 1,
+      "maxAbsLogitDiff": 0.01606273651123047
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-mMiniLM-real-webgpu-f16-1797695416195",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-mMiniLM-real-webgpu-f16-1797695416195.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 9.599999964237213,
+    "p95Ms": 9.964999914169312,
+    "downloadMb": 493.6585922241211,
+    "peakMemMib": 2177.5,
+    "memNote": null,
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "queries": 20,
+       "bestPassageAgreement": 1,
+       "maxAbsLogitDiff": 0.08169126510620117
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "std",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-mMiniLM-real-webgpu-f16-std-webgpu-c1-1797695478759",
+    "file": "bench/results/v2ort131-table-chromium-ort-mMiniLM-real-webgpu-f16-std-webgpu-c1-1797695478759.json",
+    "shortSample": false
+   },
+   "factor": 2.3925233626812
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 6.8424999713897705,
+    "p95Ms": 6.9700000286102295,
+    "downloadMb": 128.97565078735352,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 165,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.008010752499103546
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.006000399589538574,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 1,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DistilBERT-128-webgpu-f16-1797695537025",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DistilBERT-128-webgpu-f16-1797695537025.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 9.725000023841858,
+    "p95Ms": 10.080000042915344,
+    "downloadMb": 145.76478099822998,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 165,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.04692661762237549
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.10072696208953857,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 1,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "opt",
+     "build": "jspi",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-DistilBERT-128-webgpu-f16-opt-jspi-c1-1797695501171",
+    "file": "bench/results/v2ort131-table-chromium-ort-DistilBERT-128-webgpu-f16-opt-jspi-c1-1797695501171.json",
+    "shortSample": false
+   },
+   "factor": 1.4212641672640924
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 24.347500026226044,
+    "p95Ms": 24.55999994277954,
+    "downloadMb": 128.97565078735352,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.008010752499103546
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.0032460689544677734,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 0,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DistilBERT-512-webgpu-f16-1797695540579",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DistilBERT-512-webgpu-f16-1797695540579.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 32.062500059604645,
+    "p95Ms": 33.60000002384186,
+    "downloadMb": 156.70645999908447,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.04692661762237549
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.07622075080871582,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 0,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "opt",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-DistilBERT-512-webgpu-f16-opt-webgpu-c1-1797695576562",
+    "file": "bench/results/v2ort131-table-chromium-ort-DistilBERT-512-webgpu-f16-opt-webgpu-c1-1797695576562.json",
+    "shortSample": false
+   },
+   "factor": 1.3168703162570428
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 4.01500004529953,
+    "p95Ms": 24.3400000333786,
+    "downloadMb": 128.97565078735352,
+    "peakMemMib": 290.5,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.008010752499103546
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DistilBERT-real-webgpu-f16-1797695596817",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DistilBERT-real-webgpu-f16-1797695596817.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 11.425000011920929,
+    "p95Ms": 39.27999997138977,
+    "downloadMb": 146.36257076263428,
+    "peakMemMib": 905,
+    "memNote": null,
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.04839974641799927
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "opt",
+     "build": "jspi",
+     "capture": false,
+     "dynamic": true
+    },
+    "runId": "v2ort131-table-chromium-ort-DistilBERT-real-webgpu-f16-opt-jspi-c0-dyn-1797695590906",
+    "file": "bench/results/v2ort131-table-chromium-ort-DistilBERT-real-webgpu-f16-opt-jspi-c0-dyn-1797695590906.json",
+    "shortSample": false
+   },
+   "factor": 2.845579049319436
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 14.134999990463257,
+    "p95Ms": 14.414999961853027,
+    "downloadMb": 371.39482021331787,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 165,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.024442672729492188
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.004662513732910156,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 0,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-128-webgpu-f16-1797695599749",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-128-webgpu-f16-1797695599749.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 23.74500000476837,
+    "p95Ms": 24.040000081062317,
+    "downloadMb": 431.3436088562012,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 165,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 0.9939393939393939,
+       "maxAbsLogitDiff": 0.15282511711120605
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.03107929229736328,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 0,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "opt",
+     "build": "jspi",
+     "capture": false
+    },
+    "runId": "v2ort131-table-chromium-ort-DeBERTa-v3-base-128-webgpu-f16-opt-jspi-c0-1797695605297",
+    "file": "bench/results/v2ort131-table-chromium-ort-DeBERTa-v3-base-128-webgpu-f16-opt-jspi-c0-1797695605297.json",
+    "shortSample": false
+   },
+   "factor": 1.6798726579970913
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 56.77500003576279,
+    "p95Ms": 58.62999999523163,
+    "downloadMb": 371.39482021331787,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.024442672729492188
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.003191709518432617,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 0,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-512-webgpu-f16-1797695652138",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-512-webgpu-f16-1797695652138.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 94.18999993801117,
+    "p95Ms": 94.625,
+    "downloadMb": 971.3436546325684,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 0.995,
+       "maxAbsLogitDiff": 0.15282511711120605
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.03376507759094238,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 0,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "opt",
+     "build": "jspi",
+     "capture": false
+    },
+    "runId": "v2ort131-table-chromium-ort-DeBERTa-v3-base-512-webgpu-f16-opt-jspi-c0-1797695616284",
+    "file": "bench/results/v2ort131-table-chromium-ort-DeBERTa-v3-base-512-webgpu-f16-opt-jspi-c0-1797695616284.json",
+    "shortSample": false
+   },
+   "factor": 1.659004841544351
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 7.9200000166893005,
+    "p95Ms": 56.894999980926514,
+    "downloadMb": 371.39482021331787,
+    "peakMemMib": 743,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.024442672729492188
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-real-webgpu-f16-1797695664868",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-real-webgpu-f16-1797695664868.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 23.855000019073486,
+    "p95Ms": 94.16499996185303,
+    "downloadMb": 1376.563470840454,
+    "peakMemMib": 5352.5,
+    "memNote": null,
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 0.995,
+       "maxAbsLogitDiff": 0.15282511711120605
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "opt",
+     "build": "jspi",
+     "capture": false
+    },
+    "runId": "v2ort131-table-chromium-ort-DeBERTa-v3-base-real-webgpu-f16-opt-jspi-c0-1797695669818",
+    "file": "bench/results/v2ort131-table-chromium-ort-DeBERTa-v3-base-real-webgpu-f16-opt-jspi-c0-1797695669818.json",
+    "shortSample": false
+   },
+   "factor": 3.011994945556237
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 6.1549999713897705,
+    "p95Ms": 6.274999976158142,
+    "downloadMb": 92.50445461273193,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 195,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999993166912797,
+      "maxAbsDiff": 0.0094451904296875
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.011986732482910156,
+      "minCosine": 0.999999153007869
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-granite-128-webgpu-f16-1797695691240",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-granite-128-webgpu-f16-1797695691240.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 10.977500021457672,
+    "p95Ms": 11.31000006198883,
+    "downloadMb": 122.79535865783691,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 195,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999299455750467,
+       "maxAbsDiff": 0.03383159637451172
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.027075767517089844,
+       "minCosine": 0.9999805981368289
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "opt",
+     "build": "webgpu",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-granite-128-webgpu-f16-opt-webgpu-c1-1797695683945",
+    "file": "bench/results/v2ort131-table-chromium-ort-granite-128-webgpu-f16-opt-webgpu-c1-1797695683945.json",
+    "shortSample": false
+   },
+   "factor": 1.7835093537748634
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 17.910000026226044,
+    "p95Ms": 20.794999957084656,
+    "downloadMb": 92.50445461273193,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999993166912797,
+      "maxAbsDiff": 0.0094451904296875
+     },
+     "vsCpuF32": {
+      "rows": 100,
+      "maxAbsDiff": 0.010412216186523438,
+      "minCosine": 0.9999990903605279
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-granite-512-webgpu-f16-1797695694715",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-granite-512-webgpu-f16-1797695694715.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 29.19249999523163,
+    "p95Ms": 29.710000038146973,
+    "downloadMb": 112.83806991577148,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 4467935,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999299455750467,
+       "maxAbsDiff": 0.03383159637451172
+      },
+      "vsCpuF32": {
+       "rows": 100,
+       "maxAbsDiff": 0.03264141082763672,
+       "minCosine": 0.9999597121585243
+      }
+     }
+    },
+    "block": 1,
+    "n": 100,
+    "config": {
+     "graph": "opt",
+     "build": "jspi",
+     "capture": true
+    },
+    "runId": "v2ort131-table-chromium-ort-granite-512-webgpu-f16-opt-jspi-c1-1797695699680",
+    "file": "bench/results/v2ort131-table-chromium-ort-granite-512-webgpu-f16-opt-jspi-c1-1797695699680.json",
+    "shortSample": false
+   },
+   "factor": 1.6299553295636153
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 3.740000009536743,
+    "p95Ms": 4.710000038146973,
+    "downloadMb": 92.50445461273193,
+    "peakMemMib": 221,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999993166912797,
+      "maxAbsDiff": 0.0094451904296875
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "webgpu-f16"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-granite-real-webgpu-f16-1797695765201",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-granite-real-webgpu-f16-1797695765201.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 20.6525000333786,
+    "p95Ms": 21.56499993801117,
+    "downloadMb": 122.79233360290527,
+    "peakMemMib": 1094.5,
+    "memNote": null,
+    "engineGzipB": 7165493,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999299923806938,
+       "maxAbsDiff": 0.03764629364013672
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "opt",
+     "build": "webgpu",
+     "capture": false,
+     "dynamic": true
+    },
+    "runId": "v2ort131-table-chromium-ort-granite-real-webgpu-f16-opt-webgpu-c0-dyn-1797695711550",
+    "file": "bench/results/v2ort131-table-chromium-ort-granite-real-webgpu-f16-opt-webgpu-c0-dyn-1797695711550.json",
+    "shortSample": false
+   },
+   "factor": 5.522058818373301
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 7.835000038146973,
+    "p95Ms": 8.705000042915344,
+    "downloadMb": 87.1312026977539,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 195,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999999999993748,
+      "maxAbsDiff": 0.0000011324882507324219
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 5.103647708892822e-7,
+      "minCosine": 0.9999999999991679
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-MiniLM-128-wasm-1797695767701",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-MiniLM-128-wasm-1797695767701.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 34.93000000715256,
+    "p95Ms": 50.3050000667572,
+    "downloadMb": 116.56774711608887,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 195,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999999999985876,
+       "maxAbsDiff": 0.0000016093254089355469
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 5.21540641784668e-7,
+       "minCosine": 0.9999999999994058
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-MiniLM-128-wasm-std-jsep-c0-thc-1797695770169",
+    "file": "bench/results/v2ort131-table-chromium-ort-MiniLM-128-wasm-std-jsep-c0-thc-1797695770169.json",
+    "shortSample": false
+   },
+   "factor": 4.458200362104111
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 33.5725000500679,
+    "p95Ms": 37.37999999523163,
+    "downloadMb": 87.1312026977539,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999999999993748,
+      "maxAbsDiff": 0.0000011324882507324219
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 4.470348358154297e-7,
+      "minCosine": 0.999999999999451
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-MiniLM-512-wasm-1797696029111",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-MiniLM-512-wasm-1797696029111.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 123.75749999284744,
+    "p95Ms": 137.36000001430511,
+    "downloadMb": 116.57360649108887,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999999999985876,
+       "maxAbsDiff": 0.0000016093254089355469
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 2.980232238769531e-7,
+       "minCosine": 0.9999999999995826
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-MiniLM-512-wasm-std-jsep-c0-thc-1797695902314",
+    "file": "bench/results/v2ort131-table-chromium-ort-MiniLM-512-wasm-std-jsep-c0-thc-1797695902314.json",
+    "shortSample": false
+   },
+   "factor": 3.686275964205327
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 2.587500035762787,
+    "p95Ms": 5.060000061988831,
+    "downloadMb": 87.1312026977539,
+    "peakMemMib": 214.5,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999999999993748,
+      "maxAbsDiff": 0.0000011324882507324219
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-MiniLM-real-wasm-1797696033181",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-MiniLM-real-wasm-1797696033181.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 10.122500002384186,
+    "p95Ms": 25.044999957084656,
+    "downloadMb": 116.60630989074707,
+    "peakMemMib": 745,
+    "memNote": null,
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999999999984724,
+       "maxAbsDiff": 0.0000017285346984863281
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "dynamic": true,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-MiniLM-real-wasm-std-jsep-c0-dyn-thc-1797696035171",
+    "file": "bench/results/v2ort131-table-chromium-ort-MiniLM-real-wasm-std-jsep-c0-dyn-thc-1797696035171.json",
+    "shortSample": false
+   },
+   "factor": 3.91207724153716
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 48.3400000333786,
+    "p95Ms": 49.424999952316284,
+    "downloadMb": 476.8966302871704,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 165,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000004887580871582031
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000011295080184936523,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 4,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-RoBERTa-base-128-wasm-1797696404925",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-RoBERTa-base-128-wasm-1797696404925.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 203.4375,
+    "p95Ms": 218.6449999809265,
+    "downloadMb": 509.003680229187,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 165,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.0000133514404296875
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.000004857778549194336,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 4,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-RoBERTa-base-128-wasm-std-jsep-c0-thc-1797696206573",
+    "file": "bench/results/v2ort131-table-chromium-ort-RoBERTa-base-128-wasm-std-jsep-c0-thc-1797696206573.json",
+    "shortSample": false
+   },
+   "factor": 4.2084712424395345
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 207.8024999499321,
+    "p95Ms": 212.63999998569489,
+    "downloadMb": 476.8966302871704,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000004887580871582031
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000011220574378967285,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 1,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-RoBERTa-base-512-wasm-1797696443139",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-RoBERTa-base-512-wasm-1797696443139.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 666.0250000357628,
+    "p95Ms": 703.704999923706,
+    "downloadMb": 509.009539604187,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.0000133514404296875
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.000004842877388000488,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 1,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-RoBERTa-base-512-wasm-std-jsep-c0-thc-1797696540443",
+    "file": "bench/results/v2ort131-table-chromium-ort-RoBERTa-base-512-wasm-std-jsep-c0-thc-1797696540443.json",
+    "shortSample": false
+   },
+   "factor": 3.2050865615006305
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 16.212500035762787,
+    "p95Ms": 205.70999991893768,
+    "downloadMb": 476.8966302871704,
+    "peakMemMib": 978.5,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000004887580871582031
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-RoBERTa-base-real-wasm-1797697231595",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-RoBERTa-base-real-wasm-1797697231595.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 62.99000000953674,
+    "p95Ms": 623.5400000810623,
+    "downloadMb": 509.0760221481323,
+    "peakMemMib": 2156.5,
+    "memNote": null,
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.000011682510375976562
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "dynamic": true,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-RoBERTa-base-real-wasm-std-jsep-c0-dyn-thc-1797697046741",
+    "file": "bench/results/v2ort131-table-chromium-ort-RoBERTa-base-real-wasm-std-jsep-c0-dyn-thc-1797697046741.json",
+    "shortSample": false
+   },
+   "factor": 3.885273700576008
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 14.85999995470047,
+    "p95Ms": 15.47000002861023,
+    "downloadMb": 452.442325592041,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 197,
+      "of": 200,
+      "finite": true,
+      "queries": 17,
+      "bestPassageAgreement": 1,
+      "maxAbsLogitDiff": 0.000009775161743164062
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000009059906005859375
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-mMiniLM-128-wasm-1797697348819",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-mMiniLM-128-wasm-1797697348819.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 65.23000007867813,
+    "p95Ms": 78.92500007152557,
+    "downloadMb": 495.17208099365234,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 197,
+       "of": 200,
+       "finite": true,
+       "queries": 17,
+       "bestPassageAgreement": 1,
+       "maxAbsLogitDiff": 0.00002384185791015625
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.000006198883056640625
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-mMiniLM-128-wasm-std-jsep-c0-thc-1797697369008",
+    "file": "bench/results/v2ort131-table-chromium-ort-mMiniLM-128-wasm-std-jsep-c0-thc-1797697369008.json",
+    "shortSample": false
+   },
+   "factor": 4.389636627020633
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 66.04250001907349,
+    "p95Ms": 75.56000006198883,
+    "downloadMb": 452.442325592041,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "queries": 20,
+      "bestPassageAgreement": 1,
+      "maxAbsLogitDiff": 0.000009775161743164062
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000014066696166992188
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-mMiniLM-512-wasm-1797697793500",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-mMiniLM-512-wasm-1797697793500.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 260.6149999499321,
+    "p95Ms": 278.85000002384186,
+    "downloadMb": 495.17794036865234,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "queries": 20,
+       "bestPassageAgreement": 1,
+       "maxAbsLogitDiff": 0.00002384185791015625
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.00002384185791015625
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-mMiniLM-512-wasm-std-jsep-c0-thc-1797697510334",
+    "file": "bench/results/v2ort131-table-chromium-ort-mMiniLM-512-wasm-std-jsep-c0-thc-1797697510334.json",
+    "shortSample": false
+   },
+   "factor": 3.946171024335312
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 7.444999992847443,
+    "p95Ms": 11.394999980926514,
+    "downloadMb": 452.442325592041,
+    "peakMemMib": 670.5,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "queries": 20,
+      "bestPassageAgreement": 1,
+      "maxAbsLogitDiff": 0.000009775161743164062
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-mMiniLM-real-wasm-1797697847364",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-mMiniLM-real-wasm-1797697847364.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 30.3125,
+    "p95Ms": 53.11500000953674,
+    "downloadMb": 495.24442291259766,
+    "peakMemMib": 1915,
+    "memNote": null,
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "queries": 20,
+       "bestPassageAgreement": 1,
+       "maxAbsLogitDiff": 0.0000247955322265625
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "std",
+     "build": "jsep",
+     "capture": false,
+     "dynamic": true,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-mMiniLM-real-wasm-std-jsep-c0-dyn-thc-1797697895919",
+    "file": "bench/results/v2ort131-table-chromium-ort-mMiniLM-real-wasm-std-jsep-c0-dyn-thc-1797697895919.json",
+    "shortSample": false
+   },
+   "factor": 4.071524517007631
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 24.605000019073486,
+    "p95Ms": 25.740000009536743,
+    "downloadMb": 256.46491527557373,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 165,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000007314607501029968
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000009179115295410156,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 0,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DistilBERT-128-wasm-1797698324625",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DistilBERT-128-wasm-1797698324625.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 103.30999994277954,
+    "p95Ms": 118.54999995231628,
+    "downloadMb": 285.00693130493164,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 165,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.000014334917068481445
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.000014841556549072266,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 0,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-DistilBERT-128-wasm-opt-jsep-c0-thc-1797698133273",
+    "file": "bench/results/v2ort131-table-chromium-ort-DistilBERT-128-wasm-opt-jsep-c0-thc-1797698133273.json",
+    "shortSample": false
+   },
+   "factor": 4.198740087896563
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 103.98749995231628,
+    "p95Ms": 105.35500001907349,
+    "downloadMb": 256.46491527557373,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000007314607501029968
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000008106231689453125,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 0,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DistilBERT-512-wasm-1797698645352",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DistilBERT-512-wasm-1797698645352.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 340.06500005722046,
+    "p95Ms": 393.5200001001358,
+    "downloadMb": 286.13193130493164,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.000014334917068481445
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.00000762939453125,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 0,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-DistilBERT-512-wasm-opt-jsep-c0-thc-1797698703008",
+    "file": "bench/results/v2ort131-table-chromium-ort-DistilBERT-512-wasm-opt-jsep-c0-thc-1797698703008.json",
+    "shortSample": false
+   },
+   "factor": 3.270248830033976
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 8.555000007152557,
+    "p95Ms": 102.33999991416931,
+    "downloadMb": 256.46491527557373,
+    "peakMemMib": 382.5,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000007314607501029968
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DistilBERT-real-wasm-1797699144854",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DistilBERT-real-wasm-1797699144854.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 32.94499999284744,
+    "p95Ms": 337.05999994277954,
+    "downloadMb": 286.161340713501,
+    "peakMemMib": 1355.5,
+    "memNote": null,
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.00001755356788635254
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "dynamic": true,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-DistilBERT-real-wasm-opt-jsep-c0-dyn-thc-1797698959557",
+    "file": "bench/results/v2ort131-table-chromium-ort-DistilBERT-real-wasm-opt-jsep-c0-dyn-thc-1797698959557.json",
+    "shortSample": false
+   },
+   "factor": 3.850964344278574
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 53.0249999165535,
+    "p95Ms": 56.31000006198883,
+    "downloadMb": 740.1852893829346,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 165,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000025540590286254883
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000008106231689453125,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 0,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-128-wasm-1797699151931",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-128-wasm-1797699151931.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 226.2249999642372,
+    "p95Ms": 238.68499994277954,
+    "downloadMb": 812.4243183135986,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 165,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.00003549456596374512
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.0000035762786865234375,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 0,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-DeBERTa-v3-base-128-wasm-opt-jsep-c0-thc-1797699176698",
+    "file": "bench/results/v2ort131-table-chromium-ort-DeBERTa-v3-base-128-wasm-opt-jsep-c0-thc-1797699176698.json",
+    "shortSample": false
+   },
+   "factor": 4.266383787274909
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 244.24499994516373,
+    "p95Ms": 247.3200000524521,
+    "downloadMb": 740.1852893829346,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000025540590286254883
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.000006198883056640625,
+      "argmaxAgreement": 1,
+      "argmaxAgreementDecisive": 1,
+      "tieRows": 0,
+      "tieFlips": 0
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-512-wasm-1797699898271",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-512-wasm-1797699898271.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 806.4125000238419,
+    "p95Ms": 866.1599999666214,
+    "downloadMb": 1352.4243640899658,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.00003549456596374512
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.000003814697265625,
+       "argmaxAgreement": 1,
+       "argmaxAgreementDecisive": 1,
+       "tieRows": 0,
+       "tieFlips": 0
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-DeBERTa-v3-base-512-wasm-opt-jsep-c0-thc-1797699442041",
+    "file": "bench/results/v2ort131-table-chromium-ort-DeBERTa-v3-base-512-wasm-opt-jsep-c0-thc-1797699442041.json",
+    "shortSample": false
+   },
+   "factor": 3.3016540776879455
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 16.905000030994415,
+    "p95Ms": 243.23500001430511,
+    "downloadMb": 740.1852893829346,
+    "peakMemMib": 1448.5,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "argmaxAgreement": 1,
+      "maxAbsLogitDiff": 0.000025540590286254883
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-real-wasm-1797699984705",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-DeBERTa-v3-base-real-wasm-1797699984705.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 80.02000004053116,
+    "p95Ms": 805.1549999713898,
+    "downloadMb": 776.7734394073486,
+    "peakMemMib": 3366.5,
+    "memNote": null,
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "argmaxAgreement": 1,
+       "maxAbsLogitDiff": 0.00003863126039505005
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "dynamic": true,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-DeBERTa-v3-base-real-wasm-opt-jsep-c0-dyn-thc-1797700252026",
+    "file": "bench/results/v2ort131-table-chromium-ort-DeBERTa-v3-base-real-wasm-opt-jsep-c0-dyn-thc-1797700252026.json",
+    "shortSample": false
+   },
+   "factor": 4.733510789341541
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 19.610000014305115,
+    "p95Ms": 20.865000009536743,
+    "downloadMb": 183.19613456726074,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 195,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999999999995822,
+      "maxAbsDiff": 0.000003814697265625
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.00000476837158203125,
+      "minCosine": 0.9999999999996977
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-granite-128-wasm-1797700574531",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-granite-128-wasm-1797700574531.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 76.00249999761581,
+    "p95Ms": 89.75499999523163,
+    "downloadMb": 215.49461841583252,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 195,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999999999993002,
+       "maxAbsDiff": 0.00000667572021484375
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.0000057220458984375,
+       "minCosine": 0.9999999999998771
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-granite-128-wasm-opt-jsep-c0-thc-1797700430635",
+    "file": "bench/results/v2ort131-table-chromium-ort-granite-128-wasm-opt-jsep-c0-thc-1797700430635.json",
+    "shortSample": false
+   },
+   "factor": 3.8757011699221553
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 94.23499995470047,
+    "p95Ms": 97,
+    "downloadMb": 183.19613456726074,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999999999995822,
+      "maxAbsDiff": 0.000003814697265625
+     },
+     "vsCpuF32": {
+      "rows": 50,
+      "maxAbsDiff": 0.00000476837158203125,
+      "minCosine": 0.9999999999995766
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-granite-512-wasm-1797700593638",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-granite-512-wasm-1797700593638.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 303.8525000214577,
+    "p95Ms": 313.625,
+    "downloadMb": 216.10399341583252,
+    "peakMemMib": null,
+    "memNote": "nicht gemessen",
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999999999993002,
+       "maxAbsDiff": 0.00000667572021484375
+      },
+      "vsCpuF32": {
+       "rows": 50,
+       "maxAbsDiff": 0.0000057220458984375,
+       "minCosine": 0.9999999999998718
+      }
+     }
+    },
+    "block": 1,
+    "n": 50,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-granite-512-wasm-opt-jsep-c0-thc-1797700616692",
+    "file": "bench/results/v2ort131-table-chromium-ort-granite-512-wasm-opt-jsep-c0-thc-1797700616692.json",
+    "shortSample": false
+   },
+   "factor": 3.2244123750997193
+  },
+  {
+   "browser": "chromium",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "ok",
+    "medianMs": 5.924999952316284,
+    "p95Ms": 10.980000019073486,
+    "downloadMb": 183.19613456726074,
+    "peakMemMib": 364,
+    "memNote": null,
+    "engineGzipB": 17868,
+    "parity": {
+     "pass": true,
+     "reasons": [],
+     "accuracy": {
+      "cases": 200,
+      "of": 200,
+      "finite": true,
+      "minCosine": 0.9999999999995822,
+      "maxAbsDiff": 0.000003814697265625
+     },
+     "vsCpuF32": null
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "precision": "wasm",
+     "threads": 8,
+     "threadNote": null,
+     "wasmBuild": "relaxed"
+    },
+    "runId": "v2ort131-table-chromium-kleinhirn-granite-real-wasm-1797701008235",
+    "file": "bench/results/v2ort131-table-chromium-kleinhirn-granite-real-wasm-1797701008235.json",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "ok",
+    "medianMs": 22.264999985694885,
+    "p95Ms": 55.80499994754791,
+    "downloadMb": 215.41480445861816,
+    "peakMemMib": 1387,
+    "memNote": null,
+    "engineGzipB": 7015971,
+    "parity": {
+     "report": {
+      "accuracy": {
+       "cases": 200,
+       "of": 200,
+       "finite": true,
+       "minCosine": 0.9999999999992286,
+       "maxAbsDiff": 0.00000667572021484375
+      },
+      "vsCpuF32": null
+     }
+    },
+    "block": 1,
+    "n": 200,
+    "config": {
+     "graph": "opt",
+     "build": "jsep",
+     "capture": false,
+     "dynamic": true,
+     "threads": "hc"
+    },
+    "runId": "v2ort131-table-chromium-ort-granite-real-wasm-opt-jsep-c0-dyn-thc-1797700877817",
+    "file": "bench/results/v2ort131-table-chromium-ort-granite-real-wasm-opt-jsep-c0-dyn-thc-1797700877817.json",
+    "shortSample": false
+   },
+   "factor": 3.7578059350010187
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "webkit",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "firefox-reg",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f16",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "webgpu-f32",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "128",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "512",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "sentence-transformers__all-MiniLM-L6-v2",
+   "len": "real",
+   "short": "MiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "128",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "512",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "cardiffnlp__twitter-roberta-base-sentiment-latest",
+   "len": "real",
+   "short": "RoBERTa-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "128",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "512",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "cross-encoder__mmarco-mMiniLMv2-L12-H384-v1",
+   "len": "real",
+   "short": "mMiniLM",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "128",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "512",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "distilbert__distilbert-base-uncased-finetuned-sst-2-english",
+   "len": "real",
+   "short": "DistilBERT",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "128",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "512",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "protectai__deberta-v3-base-prompt-injection-v2",
+   "len": "real",
+   "short": "DeBERTa-v3-base",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "128",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "512",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  },
+  {
+   "browser": "safari",
+   "way": "wasm",
+   "slug": "ibm-granite__granite-embedding-small-english-r2",
+   "len": "real",
+   "short": "granite",
+   "kleinhirn": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "ort": {
+    "status": "fehlt: nicht gelaufen",
+    "shortSample": false
+   },
+   "factor": null
+  }
+ ]
+}

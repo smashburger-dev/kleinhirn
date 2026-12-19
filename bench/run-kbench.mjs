@@ -121,7 +121,7 @@ function pageUrl(spec) {
 const deltaSim = (slug, way = 'webgpu-f16') => (isQ8(way) ? q8SimDelta(slug, way)
   : readJson(join(ROOT, 'bench/results/k28-f16-sim', `${slug}.json`), {}).delta_sim ?? null);
 // Memory keys: R4 and R5 runs carry their tag (the untagged ones hold R1 and R2)
-const memPrefix = (TAG.startsWith('r8') || TAG.startsWith('r4') || TAG.startsWith('r5')) ? `${TAG}-` : '';
+const memPrefix = (TAG.startsWith('r8') || TAG.startsWith('r4') || TAG.startsWith('r5') || TAG.startsWith('v2')) ? `${TAG}-` : '';
 
 function saveOutputs(slug, runId, outputs) {
   const dir = join(ROOT, 'models/k28', slug, 'k28.8/outputs');

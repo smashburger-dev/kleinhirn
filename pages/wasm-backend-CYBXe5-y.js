@@ -1,8 +1,9 @@
+import { t as e } from "./half-CZpVF5nk.js";
 //#region src/wasm-backend.ts
-function e() {
+function t() {
 	let e = new Worker(new URL(
 		/* @vite-ignore */
-		"" + new URL("assets/wasm-plan-worker-DZA_w1EI.js", import.meta.url).href,
+		"" + new URL("assets/wasm-plan-worker-CHKEgZbC.js", import.meta.url).href,
 		"" + import.meta.url
 	), { type: "module" }), t = /* @__PURE__ */ new Map(), n = 0, r = (e) => {
 		for (let n of t.values()) n.reject(e);
@@ -29,10 +30,10 @@ function e() {
 		}
 	};
 }
-var t = (e) => {
+var n = (e) => {
 	if (e.error !== void 0) throw Error(e.error);
 	return e;
-}, n = class {
+}, r = class {
 	backend;
 	pid;
 	length;
@@ -44,8 +45,11 @@ var t = (e) => {
 	constructor(e, t, n) {
 		this.backend = e, this.pid = n, this.length = t.length, this.batch = t.batch, this.markers = t.markers;
 	}
-	upload(e) {
-		this.input = e;
+	upload(t) {
+		this.input = t.embeddings instanceof Uint16Array ? {
+			...t,
+			embeddings: e(t.embeddings)
+		} : t;
 	}
 	run(e, t = !1) {
 		t && this.assertCapturable();
@@ -81,7 +85,7 @@ var t = (e) => {
 			pid: this.pid
 		}).catch(() => {});
 	}
-}, r = class {
+}, i = class {
 	t;
 	kind = "wasm";
 	weightBytes = 0;
@@ -94,8 +98,8 @@ var t = (e) => {
 	constructor(e) {
 		this.t = e;
 	}
-	async request(e, n) {
-		let r = t(await this.t.request(e, n));
+	async request(e, t) {
+		let r = n(await this.t.request(e, t));
 		return r.memoryBytes !== void 0 && (this.memoryBytes = r.memoryBytes), r.weightBytes !== void 0 && (this.weightBytes = r.weightBytes), r;
 	}
 	check(e) {
@@ -107,7 +111,7 @@ var t = (e) => {
 			type: "plan",
 			pid: t,
 			plan: e
-		}).catch(() => {}), new n(this, e, t);
+		}).catch(() => {}), new r(this, e, t);
 	}
 	fitBatch(e, t) {
 		if (this.threads <= 1 || !this.batchPlans) return;
@@ -131,23 +135,26 @@ var t = (e) => {
 			threads: this.threads,
 			...this.threadNote ? { threadNote: this.threadNote } : {},
 			wasmBuild: this.build,
-			wasmMemoryBytes: this.memoryBytes
+			wasmMemoryBytes: this.memoryBytes,
+			wasmWeightBytes: this.weightBytes
 		};
 	}
 	dispose() {
 		this.t.request({ type: "close" }).catch(() => {}).finally(() => this.t.close());
 	}
 };
-async function i(e, t, n, i = {}, a) {
-	let o = performance.now(), s = new r(n), c = await s.request({
+async function a(e, t, n, r = {}, a) {
+	let o = performance.now(), s = new i(n), c = t.quant?.positions === "load" ? (await import("./positions-BKb0KP83.js")).positionPlans(t.spec, !1, new Set(t.tensors.filter((e) => e.dtype === "q8").map((e) => e.name))) : void 0, l = await s.request({
 		type: "init",
 		shards: e.shardBytes,
 		tensors: t.tensors.filter((e) => !e.keepOnCpu),
-		build: i.build,
-		threads: i.threads,
-		split: i.split
+		build: r.build,
+		threads: r.threads,
+		split: r.split,
+		q8: r.q8,
+		positions: c
 	}, e.shardBytes);
-	return s.build = c.build, s.threads = c.threads ?? 1, s.threadNote = c.threadNote, s.batchPlans = i.batchPlans === !0, {
+	return s.build = l.build, s.threads = l.threads ?? 1, s.threadNote = l.threadNote, s.batchPlans = r.batchPlans === !0, {
 		backend: s,
 		words: a.table,
 		downloadBytes: e.downloadBytes + a.bytes,
@@ -161,4 +168,4 @@ async function i(e, t, n, i = {}, a) {
 	};
 }
 //#endregion
-export { i as loadWasm, e as workerTransport };
+export { a as loadWasm, t as workerTransport };

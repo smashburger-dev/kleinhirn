@@ -1,4 +1,4 @@
-import { BucketOverflowError as e, T as t, _ as n, b as r, d as i, f as a, h as o, i as s, m as c, n as l, o as u, p as d, t as f, u as p, v as m, w as h, x as g, y as _ } from "./kleinhirn.js";
+import { BucketOverflowError as e, C as t, D as n, E as r, S as i, _ as a, b as o, c as s, f as c, g as l, h as u, i as d, m as f, n as p, p as m, t as h, x as g, y as _ } from "./kleinhirn.js";
 import { i as v, n as y, o as b, r as x, s as S, t as C } from "./pairs-BUwAo4kH.js";
 //#region src/tokenizer/bpe.ts
 var w = "▁", T = -1, E = -2;
@@ -153,22 +153,22 @@ var N = 8, P = class v {
 	tokenizerBytes = 0;
 	wordsMode = "full";
 	loadTiming = {};
-	cache = new p(0);
+	cache = new c(0);
 	constructor(e, t, n, r, i) {
 		this.backend = e, this.words = t, this.tokenizer = n, this.spec = r, this.precision = i;
 	}
-	static async load(e, t, n = {}) {
-		let i = e.backend === "wasm";
-		if (i && e.precision === "f16") throw Error("the WASM path runs the f32 manifest");
-		i || r().catch(() => void 0);
-		let a = e.precision !== "f32", o = i ? m(e.manifestUrl) : e.manifestUrl, s = o.slice(0, o.lastIndexOf("/") + 1), c = performance.now(), l = t && o === e.manifestUrl ? Promise.resolve(t) : g(o), d = i ? void 0 : await u(a, e.limits !== "default"), f = await l, h = performance.now() - c, y = (async () => (await fetch(s + f.tokenizer)).arrayBuffer())(), b = f.tensors.find((e) => e.name.endsWith("wqkv.weight"))?.dtype ?? "f32";
-		if (d && b === "f16" && !d.hasF16) throw Error("f16 manifest but adapter lacks shader-f16; use the f32 manifest");
-		if (i && b !== "f32") throw Error(`the WASM path needs an f32 manifest, ${o} holds ${b}`);
+	static async load(e, n, r = {}) {
+		let a = e.backend === "wasm";
+		if (a && e.precision === "f16") throw Error("the WASM path runs the f32 manifest");
+		a || i().catch(() => void 0);
+		let l = e.precision !== "f32", u = a ? o(e.manifestUrl) : e.manifestUrl, d = u.slice(0, u.lastIndexOf("/") + 1), f = performance.now(), p = n && u === e.manifestUrl ? Promise.resolve(n) : t(u), m = a ? void 0 : await s(l, e.limits !== "default"), h = await p, _ = performance.now() - f, y = (async () => (await fetch(d + h.tokenizer)).arrayBuffer())(), b = h.tensors.find((e) => e.name.endsWith("wqkv.weight"))?.dtype ?? "f32";
+		if (m && b === "f16" && !m.hasF16) throw Error("f16 manifest but adapter lacks shader-f16; use the f32 manifest");
+		if (a && b !== "f32") throw Error(`the WASM path needs an f32 manifest, ${u} holds ${b}`);
 		if (e.precision && e.precision !== "auto" && e.precision !== b) throw Error(`precision ${e.precision} requested but manifest is ${b}`);
-		let x = await _(o, f, d, n.wasmTransport, void 0, e.words), { backend: C } = x, w = b, T = performance.now(), E = await y, D = new O(await S(new Uint8Array(E))), k = performance.now() - T, A = f.encoder, j = new v(C, x.words, D, A, w);
+		let x = await g(u, h, m, r.wasmTransport, void 0, e.words), { backend: C } = x, w = b, T = performance.now(), E = await y, D = new O(await S(new Uint8Array(E))), k = performance.now() - T, A = h.encoder, j = new v(C, x.words, D, A, w);
 		j.downloadBytes = x.downloadBytes + E.byteLength, j.tokenizerBytes = E.byteLength, j.wordsMode = e.words ?? "full", j.loadTiming = {
 			...x.timing,
-			manifestMs: h,
+			manifestMs: _,
 			tokenizerMs: k,
 			planMs: 0
 		};
@@ -178,11 +178,11 @@ var N = 8, P = class v {
 				let e = typeof t == "number" ? t : t.length, n = j.planFor(e, 1);
 				C.check(n), j.plans.set(e, C.runner(n));
 			}
-		}), j.cache = new p(e.cacheSize ?? 256), j.loadTiming.planMs = performance.now() - M, j;
+		}), j.cache = new c(e.cacheSize ?? 256), j.loadTiming.planMs = performance.now() - M, j;
 	}
 	planFor(e, t) {
-		let { spec: n, head: r } = s(this.spec);
-		return l(n, r, {
+		let { spec: n, head: r } = d(this.spec);
+		return p(n, r, {
 			length: e,
 			batch: t,
 			markers: this.spec.options,
@@ -213,32 +213,32 @@ var N = 8, P = class v {
 		let t = this.queue.then(e);
 		return this.queue = t.catch(() => {}), t;
 	}
-	async runPrepared(t, n = !1, r) {
-		let i = r === void 0 ? this.pickBucket(t.seqLen) : this.plans.get(r);
-		if (!i) throw Error(`bucket ${r} not loaded`);
-		if (t.seqLen > i.length) throw new e(`seqLen ${t.seqLen} exceeds bucket ${i.length}`);
-		n && i.assertCapturable();
-		let a = c(t), o = n ? void 0 : this.cache.get(a);
-		if (o) return j(o);
-		let s = h(this.words, [t]);
-		return s && await s, this.enqueue(() => this.backend.call(() => {
-			i.upload({
-				embeddings: this.embeddingRows(t, i),
-				mask: this.maskOf(t, i.length),
+	async runPrepared(t, n = !1, i) {
+		let a = i === void 0 ? this.pickBucket(t.seqLen) : this.plans.get(i);
+		if (!a) throw Error(`bucket ${i} not loaded`);
+		if (t.seqLen > a.length) throw new e(`seqLen ${t.seqLen} exceeds bucket ${a.length}`);
+		n && a.assertCapturable();
+		let o = l(t), s = n ? void 0 : this.cache.get(o);
+		if (s) return j(s);
+		let c = r(this.words, [t]);
+		return c && await c, this.enqueue(() => this.backend.call(() => {
+			a.upload({
+				embeddings: this.embeddingRows(t, a),
+				mask: this.maskOf(t, a.length),
 				packedMarkers: this.packedMarkers(t),
 				qtype: t.qtype
-			}), i.run(t.seqLen, n);
+			}), a.run(t.seqLen, n);
 		}, async () => {
-			let e = await i.readOutput();
-			f(e, "logits");
+			let e = await a.readOutput();
+			h(e, "logits");
 			let r = M(e, Math.min(t.markers.length, this.spec.options));
-			return n || this.cache.set(a, j({
+			return n || this.cache.set(o, j({
 				logits: e,
 				probabilities: r
 			})), {
 				logits: e,
 				probabilities: r,
-				captureData: n ? await i.readCapture() : void 0
+				captureData: n ? await a.readCapture() : void 0
 			};
 		}));
 	}
@@ -283,15 +283,15 @@ var N = 8, P = class v {
 		return t;
 	}
 	async runBatchChunk(t, n) {
-		let r = Math.max(...t.map((e) => e.seqLen)), i = n === void 0 ? this.pickBucket(r) : this.plans.get(n);
-		if (!i) throw Error(`bucket ${n} not loaded`);
-		if (r > i.length) throw new e(`batch seqLen ${r} exceeds bucket ${i.length}`);
-		let s = o(t.length), c = Math.min(i.length, a(r)), l = h(this.words, t);
+		let i = Math.max(...t.map((e) => e.seqLen)), o = n === void 0 ? this.pickBucket(i) : this.plans.get(n);
+		if (!o) throw Error(`bucket ${n} not loaded`);
+		if (i > o.length) throw new e(`batch seqLen ${i} exceeds bucket ${o.length}`);
+		let s = a(t.length), c = Math.min(o.length, f(i)), l = r(this.words, t);
 		return l && await l, this.enqueue(async () => {
 			let e = [], n;
 			for (; e.length < t.length;) {
 				let r = await this.backend.call(() => {
-					n ??= (s === 1 ? void 0 : this.batchPlan(c, s)) ?? i;
+					n ??= (s === 1 ? void 0 : this.batchPlan(c, s)) ?? o;
 					let r = t.slice(e.length, e.length + n.batch);
 					return this.submitPiece(r, n), {
 						rows: r,
@@ -316,31 +316,31 @@ var N = 8, P = class v {
 		let n = await t.readOutput(), r = this.spec.options;
 		return e.map((e, t) => {
 			let i = n.slice(t * r, (t + 1) * r);
-			f(i, "logits");
+			h(i, "logits");
 			let a = {
 				logits: i,
 				probabilities: M(i, Math.min(e.markers.length, r))
 			};
-			return this.cache.set(c(e), j(a)), a;
+			return this.cache.set(l(e), j(a)), a;
 		});
 	}
 	async runPreparedBatch(e, t) {
-		let r = Array(e.length), a = [], o = [];
-		for (let [t, n] of e.entries()) {
-			let e = this.cache.get(c(n));
-			e ? r[t] = j(e) : (a.push(n), o.push(t));
+		let n = Array(e.length), r = [], i = [];
+		for (let [t, a] of e.entries()) {
+			let e = this.cache.get(l(a));
+			e ? n[t] = j(e) : (r.push(a), i.push(t));
 		}
-		let { unique: s, slot: l } = d(a, c), u = n(s, l, (e) => e.seqLen), f = [];
-		for (let e = 0; e < u.unique.length; e += i) {
-			let n = await this.runBatchChunk(u.unique.slice(e, e + i), t);
-			f.push(...n);
+		let { unique: a, slot: o } = u(r, l), s = _(a, o, (e) => e.seqLen), c = [];
+		for (let e = 0; e < s.unique.length; e += m) {
+			let n = await this.runBatchChunk(s.unique.slice(e, e + m), t);
+			c.push(...n);
 		}
-		let p = /* @__PURE__ */ new Set();
-		for (let [e] of a.entries()) {
-			let t = f[u.slot[e]];
-			r[o[e]] = p.has(u.slot[e]) ? j(t) : t, p.add(u.slot[e]);
+		let d = /* @__PURE__ */ new Set();
+		for (let [e] of r.entries()) {
+			let t = c[s.slot[e]];
+			n[i[e]] = d.has(s.slot[e]) ? j(t) : t, d.add(s.slot[e]);
 		}
-		return r;
+		return n;
 	}
 	prepare(e, t = 1024, n = 512, r = !1) {
 		return A(this.tokenizer, e, t, n, r);
@@ -397,10 +397,10 @@ var N = 8, P = class v {
 		return n && n.times;
 	}
 	async profileDetailed(e, t = {}) {
-		let n = this.pickBucket(e.seqLen), { PlanExecutor: i } = await r();
-		if (!(n instanceof i)) throw Error("GPU profiling needs the WebGPU path");
-		let a = h(this.words, [e]);
-		return a && await a, this.enqueue(() => n.profileForward({
+		let n = this.pickBucket(e.seqLen), { PlanExecutor: a } = await i();
+		if (!(n instanceof a)) throw Error("GPU profiling needs the WebGPU path");
+		let o = r(this.words, [e]);
+		return o && await o, this.enqueue(() => n.profileForward({
 			embeddings: this.embeddingRows(e, n),
 			mask: this.maskOf(e, n.length),
 			packedMarkers: this.packedMarkers(e),
@@ -421,7 +421,7 @@ var N = 8, P = class v {
 			gpuBytes: this.backend.kind === "webgpu" ? this.liveGpuBytes() : null,
 			downloadBytes: this.downloadBytes,
 			tokenizerBytes: this.tokenizerBytes,
-			words: t(this.words, this.wordsMode),
+			words: n(this.words, this.wordsMode),
 			weightBytes: this.downloadBytes - this.tokenizerBytes,
 			loadTiming: this.loadTiming
 		};

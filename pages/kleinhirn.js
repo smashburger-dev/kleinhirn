@@ -120,30 +120,42 @@ async function l(e) {
 	return t.json();
 }
 async function u(e, t, n, r = l) {
-	if ((t ?? "auto") !== "auto" || n.recommendedPrecision !== "f32") return {
+	if (t === "q4" || t === "q8") {
+		let i = e.replace(/\/(f16|f32)\/manifest\.json(\?.*)?$/, `/${t}/manifest.json$2`);
+		return {
+			url: i,
+			manifest: i === e ? n : await r(i)
+		};
+	}
+	return (t ?? "auto") === "auto" ? n.recommendedPrecision === "q8" ? d(e, n, "q8", r) : n.recommendedPrecision === "f32" ? d(e, n, "f32", r) : {
+		url: e,
+		manifest: n
+	} : {
 		url: e,
 		manifest: n
 	};
-	let i = e.replace(/\/f16\/manifest\.json(\?.*)?$/, "/f32/manifest.json$1");
-	if (i === e) return {
+}
+async function d(e, t, n, r) {
+	let i = n === "q8" || n === "q4" ? /\/(f16|f32)\/manifest\.json(?=\?|$)/ : /\/f16\/manifest\.json(?=\?|$)/, a = e.replace(i, `/${n}/manifest.json`);
+	if (a === e) return {
 		url: e,
-		manifest: n,
-		note: "manifest recommends f32, but its URL is not .../f16/manifest.json"
+		manifest: t,
+		note: `manifest recommends ${n}, but its URL is not ${n === "q8" || n === "q4" ? ".../f16/ or .../f32/manifest.json" : ".../f16/manifest.json"}`
 	};
 	try {
 		return {
-			url: i,
-			manifest: await r(i)
+			url: a,
+			manifest: await r(a)
 		};
-	} catch (t) {
+	} catch (r) {
 		return {
 			url: e,
-			manifest: n,
-			note: `manifest recommends f32, f32 manifest not available: ${String(t instanceof Error ? t.message : t)}`
+			manifest: t,
+			note: `manifest recommends ${n}, ${n} manifest not available: ${String(r instanceof Error ? r.message : r)}`
 		};
 	}
 }
-async function d(e, t) {
+async function f(e, t) {
 	let n = e.slice(0, e.lastIndexOf("/") + 1), r = t ?? await l(e), i = new TextEncoder().encode(JSON.stringify(r)).byteLength, a = 0, o = 0, u = performance.now(), d = await Promise.all(r.shards.map(async (e) => {
 		let { buf: t, bodyMs: r } = await c(n + e.file);
 		o += r;
@@ -162,8 +174,8 @@ async function d(e, t) {
 }
 //#endregion
 //#region src/backend.ts
-var f = (e) => e.replace(/\/f16\//, "/f32/");
-function p(e, n, r) {
+var p = (e) => e.replace(/\/f16\//, "/f32/");
+function m(e, n, r) {
 	if (r === "full") return i(e, n);
 	let a = performance.now();
 	return import("./words-rows-DsElhaea.js").then((i) => i.RemoteRows.open(e, n, {
@@ -176,26 +188,26 @@ function p(e, n, r) {
 		sha256Ms: 0
 	}));
 }
-var m = () => import("./webgpu-backend-C9w9O5jV.js");
-async function h(e, t, n, r, i, a = "full") {
-	let s = e.slice(0, e.lastIndexOf("/") + 1), c = t.words ? p(s + t.words.file, t.words, a) : void 0;
-	if (c?.catch(() => void 0), n) return (await m()).loadGpu(n, e, t, c);
-	let [{ loadWasm: l, workerTransport: u }, f] = await Promise.all([import("./wasm-backend-DlqXkx4-.js"), d(e, t)]), h = await o(s, t, f.shardBytes, c);
-	return l(f, t, (r ?? u)(), i, h);
+var h = () => import("./webgpu-backend-BPXYwtev.js").then((e) => e.t);
+async function g(e, t, n, r, i, a = "full", s, c) {
+	let l = e.slice(0, e.lastIndexOf("/") + 1), u = t.words ? m(l + t.words.file, t.words, a) : void 0;
+	if (u?.catch(() => void 0), n) return (await h()).loadGpu(n, e, t, u, s, c);
+	let [{ loadWasm: d, workerTransport: p }, g] = await Promise.all([import("./wasm-backend-CYBXe5-y.js"), f(e, t)]), _ = await o(l, t, g.shardBytes, u);
+	return d(g, t, (r ?? p)(), i, _);
 }
 //#endregion
 //#region src/cache.ts
-var g = [
+var _ = [
 	1,
 	4,
 	8,
 	16
-], _ = g[g.length - 1];
-function v(e) {
-	for (let t of g) if (e <= t) return t;
-	throw Error(`batch of ${e} exceeds the maximum of ${_}`);
+], v = _[_.length - 1];
+function y(e) {
+	for (let t of _) if (e <= t) return t;
+	throw Error(`batch of ${e} exceeds the maximum of ${v}`);
 }
-var y = class {
+var b = class {
 	map = /* @__PURE__ */ new Map();
 	maxEntries;
 	constructor(e) {
@@ -225,16 +237,16 @@ var y = class {
 		this.map.clear();
 	}
 };
-function b(e) {
+function x(e) {
 	return `${e.inputIds.subarray(0, e.seqLen).join(",")}|${e.markerIndices.join(",")}|${e.markerMask.join(",")}|${e.markerGroups.join(",")}`;
 }
-function x(e) {
+function S(e) {
 	return `${e.qtype}|${e.inputIds.subarray(0, e.seqLen).join(",")}|${e.markers.join(",")}`;
 }
-function S(e) {
+function C(e) {
 	return Math.ceil(e / 64) * 64;
 }
-function C(e, t, n) {
+function w(e, t, n) {
 	let r = e.map((e, t) => t).sort((t, r) => n(e[t]) - n(e[r])), i = Array(e.length);
 	return r.forEach((e, t) => {
 		i[e] = t;
@@ -243,7 +255,7 @@ function C(e, t, n) {
 		slot: t.map((e) => i[e])
 	};
 }
-function w(e, t) {
+function T(e, t) {
 	let n = /* @__PURE__ */ new Map(), r = [], i = [];
 	for (let a of e) {
 		let e = t(a), o = n.get(e);
@@ -256,7 +268,15 @@ function w(e, t) {
 }
 //#endregion
 //#region src/device.ts
-var T = {
+function E(e, t = !1) {
+	if (!e || e.length === 0) return null;
+	let n = (e) => e === 8 || e === 16, r = e.filter((e) => n(e.M) && n(e.N) && n(e.K) && 32 % e.M == 0 && 64 % e.N == 0), i = (e, t) => {
+		let n = r.filter((n) => n.componentType === e && n.resultComponentType === t);
+		return n.length === 0 ? null : n.reduce((e, t) => t.M * t.N * t.K > e.M * e.N * e.K ? t : e);
+	};
+	return i("f16", "f32") ?? i("f32", "f32") ?? (t ? i("f16", "f16") : null);
+}
+var D = {
 	maxComputeInvocationsPerWorkgroup: 256,
 	maxComputeWorkgroupSizeX: 256,
 	maxComputeWorkgroupSizeY: 256,
@@ -268,40 +288,43 @@ var T = {
 	maxBindGroups: 4,
 	maxBufferSize: 268435456
 };
-async function E(e, t) {
+async function O(e, t) {
 	if (!navigator.gpu) throw Error("WebGPU unavailable: navigator.gpu missing");
 	let n = await navigator.gpu.requestAdapter();
 	if (!n) throw Error("WebGPU unavailable: no adapter");
-	let r = n.features.has("shader-f16"), i = n.features.has("timestamp-query"), a = [];
-	e && r && a.push("shader-f16"), i && a.push("timestamp-query");
-	let o = await n.requestDevice({
-		requiredFeatures: a,
-		...t ? { requiredLimits: T } : {}
-	}), s = n.info ?? {}, c = {
+	let r = n.features.has("shader-f16"), i = n.info, a = n.features.has("subgroups") && i?.subgroupMinSize === 32 && i?.subgroupMaxSize === 32, o = n.features.has("subgroup-matrix") ? "subgroup-matrix" : n.features.has("chromium-experimental-subgroup-matrix") ? "chromium-experimental-subgroup-matrix" : null, s = a && o ? E(i?.subgroupMatrixConfigs) : null, c = n.features.has("timestamp-query"), l = [];
+	e && r && l.push("shader-f16"), a && l.push("subgroups"), o && s && l.push(o), c && l.push("timestamp-query");
+	let u = await n.requestDevice({
+		requiredFeatures: l,
+		...t ? { requiredLimits: D } : {}
+	}), d = n.info ?? {}, f = {
 		adapter: n,
-		device: o,
-		hasF16: a.includes("shader-f16"),
-		hasTimestamps: a.includes("timestamp-query"),
+		device: u,
+		hasF16: l.includes("shader-f16"),
+		hasSubgroups: l.includes("subgroups"),
+		hasTimestamps: l.includes("timestamp-query"),
+		subgroupMatrix: o && s ? s : null,
+		subgroupMatrixFeature: o && s ? o : null,
 		limitsMode: t ? "minimum" : "default",
 		adapterInfo: {
-			vendor: s.vendor ?? "",
-			architecture: s.architecture ?? "",
-			device: s.device ?? "",
-			description: s.description ?? ""
+			vendor: d.vendor ?? "",
+			architecture: d.architecture ?? "",
+			device: d.device ?? "",
+			description: d.description ?? ""
 		},
 		failure: null
 	};
-	return o.addEventListener("uncapturederror", (e) => {
-		c.failure ??= `WebGPU error: ${e.error.message}`;
-	}), o.lost.then((e) => {
-		c.failure ??= `WebGPU device lost (${e.reason}): ${e.message}`;
-	}), c;
+	return u.addEventListener("uncapturederror", (e) => {
+		f.failure ??= `WebGPU error: ${e.error.message}`;
+	}), u.lost.then((e) => {
+		f.failure ??= `WebGPU device lost (${e.reason}): ${e.message}`;
+	}), f;
 }
-function D(e) {
+function k(e) {
 	if (e.failure) throw Error(e.failure);
 }
-async function O(e, t, n) {
-	D(e);
+async function A(e, t, n) {
+	k(e);
 	let { device: r } = e;
 	r.pushErrorScope("validation");
 	let i, a;
@@ -313,50 +336,82 @@ async function O(e, t, n) {
 	let [o, s] = await Promise.allSettled([n(i), a]);
 	if (s.status === "rejected") throw s.reason;
 	if (s.value) throw Error(`WebGPU validation error: ${s.value.message}`);
-	if (D(e), o.status === "rejected") throw o.reason;
+	if (k(e), o.status === "rejected") throw o.reason;
 	return o.value;
 }
-function k(e, t) {
-	return O(e, t, async (e) => e);
+function j(e, t) {
+	return A(e, t, async (e) => e);
+}
+//#endregion
+//#region src/plan/ir.ts
+function M(e, t, n = !1) {
+	return e === "add" || e === "rope" || e === "qknorm" ? [0] : [n ? 3 : t - 1];
 }
 //#endregion
 //#region src/plan/layers.ts
-var A = (e, t = "zero") => e === void 0 ? t : `w:${e}`, j = (e, t) => {
+function N(e) {
+	let t = e.kvHeads ?? e.heads;
+	if (!Number.isInteger(t) || t <= 0 || t > e.heads || e.heads % t !== 0) throw Error(`invalid kvHeads ${t} for heads ${e.heads}`);
+	return t;
+}
+function P(e, t, n) {
+	let r = e.bind[1];
+	if (!r.startsWith("w:")) return e;
+	let i = r.slice(2);
+	return n?.has(i) ? {
+		...e,
+		q4: !0,
+		bind: [...e.bind, `${r}.scales`]
+	} : t?.has(i) ? {
+		...e,
+		q8: !0,
+		bind: [...e.bind, `${r}.scales`]
+	} : e;
+}
+var F = (e, t = "zero") => e === void 0 ? t : `w:${e}`, I = (e, t) => {
 	if (e === void 0) throw Error(`layer tensor ${t} missing`);
 	return `w:${e}`;
-}, M = (e) => Math.ceil(e / 16), N = 65535, P = (e, t) => Math.min(Math.ceil(e * t / 64), N);
-function F(e, t, n, r, i, a) {
+}, L = (e) => Math.ceil(e / 16), R = 65535, ee = (e, t) => Math.min(Math.ceil(e * t / 64), R);
+function z(e, t, n, r, i, a) {
 	let o = {
 		M: t.rows,
 		N: n,
 		K: r,
 		ACT: i
 	};
-	return r % 32 == 0 ? {
+	return P(r % 32 == 0 ? {
 		name: e,
 		kernel: "mmtile",
 		constants: o,
 		bind: a,
 		dispatch: [Math.ceil(n / 64), "rows32"],
-		alts: [{
-			kernel: "mmtile8",
-			dispatch: [Math.ceil(n / 32), "rows8"],
-			maxRows: 16 * Math.floor(127 / Math.ceil(n / 32))
-		}, {
-			kernel: "mmtile16",
-			dispatch: [Math.ceil(n / 32), "rows16"],
-			maxRows: 32 * Math.floor(95 / Math.ceil(n / 64))
-		}]
+		alts: [
+			{
+				kernel: "mmvec",
+				dispatch: [Math.ceil(n / 4), 1],
+				maxRows: 4
+			},
+			{
+				kernel: "mmtile8",
+				dispatch: [Math.ceil(n / 32), "rows8"],
+				maxRows: 16 * Math.floor(127 / Math.ceil(n / 32))
+			},
+			{
+				kernel: "mmtile16",
+				dispatch: [Math.ceil(n / 32), "rows16"],
+				maxRows: 32 * Math.floor(95 / Math.ceil(n / 64))
+			}
+		]
 	} : {
 		name: e,
 		kernel: "matmul",
 		constants: o,
 		bind: a,
-		dispatch: [M(n), "rows16"]
-	};
+		dispatch: [L(n), "rows16"]
+	}, t.q8, t.q4);
 }
-var I = 134217728, L = (e) => e.headDim % 32 == 0 && e.length % 32 == 0 && e.rows * e.heads * e.length * 4 <= I;
-function R(e, t, n, r) {
+var B = 134217728, V = (e) => e.headDim % 32 == 0 && e.length % 32 == 0 && e.rows * e.heads * e.length * 4 <= B;
+function H(e, t, n, r) {
 	let i = {
 		L: e.length,
 		H: e.heads,
@@ -379,7 +434,7 @@ function R(e, t, n, r) {
 			},
 			bind: [
 				"qkv",
-				j(r.posKey, "posKey"),
+				I(r.posKey, "posKey"),
 				"kinfo",
 				"relidx",
 				"c2p"
@@ -395,7 +450,7 @@ function R(e, t, n, r) {
 			},
 			bind: [
 				"qkv",
-				j(r.posQuery, "posQuery"),
+				I(r.posQuery, "posQuery"),
 				"kinfo",
 				"relidx",
 				"p2c"
@@ -454,18 +509,37 @@ function R(e, t, n, r) {
 		}
 	];
 }
-function z(e, t, n) {
-	let r = {
+function U(e, t, n) {
+	let r = N(e), i = r === e.heads ? {} : { KVH: r }, a = e.causal ? { CAUSAL: 1 } : {}, o = {
 		L: e.length,
 		H: e.heads,
-		D: e.headDim
+		D: e.headDim,
+		...i
 	};
-	if (L(e)) return [
+	if (e.headDim % 4 == 0 && e.headDim <= 128 && e.length % 32 == 0 && (n > 0 || e.causal || !V(e))) return [{
+		name: "attn",
+		kernel: "flash2",
+		constants: {
+			...o,
+			SCALE: t,
+			WINDOW: n,
+			ROWS: e.rows,
+			...a
+		},
+		bind: [
+			"qkv",
+			"mask",
+			"kinfo",
+			"ctx"
+		],
+		dispatch: [e.heads, "rows32"]
+	}];
+	if (V(e)) return [
 		{
 			name: "attS",
 			kernel: "attscore",
 			constants: {
-				...r,
+				...o,
 				SCALE: t,
 				ROWS: e.rows
 			},
@@ -482,7 +556,8 @@ function z(e, t, n) {
 			constants: {
 				L: e.length,
 				H: e.heads,
-				WINDOW: n
+				WINDOW: n,
+				...a
 			},
 			bind: ["mask", "scores"],
 			dispatch: [e.heads, "rows"]
@@ -491,7 +566,7 @@ function z(e, t, n) {
 			name: "attV",
 			kernel: "attpv",
 			constants: {
-				...r,
+				...o,
 				ROWS: e.rows
 			},
 			bind: [
@@ -504,16 +579,17 @@ function z(e, t, n) {
 			dispatch: [e.heads * (e.headDim / 32), "rows32"]
 		}
 	];
-	let i = {
-		...r,
+	let s = {
+		...o,
 		SCALE: t,
-		WINDOW: n
+		WINDOW: n,
+		...a
 	};
 	return e.headDim % 4 == 0 && e.headDim <= 64 && e.length % 32 == 0 ? [{
 		name: "attn",
 		kernel: "mbflash",
 		constants: {
-			...i,
+			...s,
 			ROWS: e.rows
 		},
 		bind: [
@@ -525,7 +601,7 @@ function z(e, t, n) {
 	}] : [{
 		name: "attn",
 		kernel: "mbattention",
-		constants: i,
+		constants: s,
 		bind: [
 			"qkv",
 			"mask",
@@ -534,7 +610,7 @@ function z(e, t, n) {
 		dispatch: [e.heads, "rows"]
 	}];
 }
-function B(e, t, n, r) {
+function W(e, t, n, r) {
 	return {
 		name: e,
 		kernel: "layernorm",
@@ -547,7 +623,33 @@ function B(e, t, n, r) {
 		dispatch: ["rows", 1]
 	};
 }
-function V(e, t, n) {
+function G(e, t, n, r, i, a, o, s, c) {
+	return t.normKind === "rmsnorm" ? {
+		name: e,
+		kernel: "rmsnorm",
+		constants: {
+			N: t.hidden,
+			MODE: n,
+			EPS: t.eps
+		},
+		bind: [
+			r,
+			i,
+			a,
+			s,
+			c
+		],
+		dispatch: ["rows", 1]
+	} : W(e, t, n, [
+		r,
+		i,
+		a,
+		o,
+		s,
+		c
+	]);
+}
+function K(e, t, n) {
 	return {
 		name: e,
 		kernel: "add",
@@ -558,19 +660,19 @@ function V(e, t, n) {
 			L: t.length
 		},
 		bind: n,
-		dispatch: [P(t.rows, t.hidden), 1]
+		dispatch: [ee(t.rows, t.hidden), 1]
 	};
 }
-function ee(e, t, n) {
+function te(e, t, n) {
 	let r = e.hidden, i = e.intermediate;
 	return [
-		F("qkv", e, 3 * r, r, 0, [
+		z("qkv", e, 3 * r, r, 0, [
 			"x",
-			j(t.qkvW, "qkvW"),
-			A(t.qkvB),
+			I(t.qkvW, "qkvW"),
+			F(t.qkvB),
 			"qkv"
 		]),
-		...n.standard ? z(e, n.attnScale, 0) : n.rel && L(e) ? R(e, n.attnScale, n.rel, t) : [{
+		...n.standard ? U(e, n.attnScale, 0) : n.rel && V(e) ? H(e, n.attnScale, n.rel, t) : [{
 			name: "attn",
 			kernel: "attention",
 			constants: {
@@ -581,121 +683,126 @@ function ee(e, t, n) {
 			},
 			bind: [
 				"qkv",
-				j(t.posKey, "posKey"),
-				j(t.posQuery, "posQuery"),
+				I(t.posKey, "posKey"),
+				I(t.posQuery, "posQuery"),
 				"relidx",
 				"mask",
 				"ctx"
 			],
 			dispatch: [e.heads, "rows"]
 		}],
-		F("attnOut", e, r, r, 0, [
+		z("attnOut", e, r, r, 0, [
 			"ctx",
-			j(t.attnOutW, "attnOutW"),
-			A(t.attnOutB),
+			I(t.attnOutW, "attnOutW"),
+			F(t.attnOutB),
 			"attnOut"
 		]),
-		B("lnA", e, 2, [
+		W("lnA", e, 2, [
 			"x",
 			"attnOut",
-			j(t.attnNormW, "attnNormW"),
-			A(t.attnNormB),
+			I(t.attnNormW, "attnNormW"),
+			F(t.attnNormB),
 			"mask",
 			"tmp"
 		]),
-		F("ffn1", e, i, r, n.act, [
+		z("ffn1", e, i, r, n.act, [
 			"tmp",
-			j(t.ffnInW, "ffnInW"),
-			A(t.ffnInB),
+			I(t.ffnInW, "ffnInW"),
+			F(t.ffnInB),
 			"mid"
 		]),
-		F("ffn2", e, r, i, 0, [
+		z("ffn2", e, r, i, 0, [
 			"mid",
-			j(t.ffnOutW, "ffnOutW"),
-			A(t.ffnOutB),
+			I(t.ffnOutW, "ffnOutW"),
+			F(t.ffnOutB),
 			"ffnOut"
 		]),
-		B("lnF", e, 2, [
+		W("lnF", e, 2, [
 			"tmp",
 			"ffnOut",
-			j(t.ffnNormW, "ffnNormW"),
-			A(t.ffnNormB),
+			I(t.ffnNormW, "ffnNormW"),
+			F(t.ffnNormB),
 			"mask",
 			"x"
 		])
 	];
 }
-function te(e, t, n) {
-	let r = e.hidden, i = e.intermediate, a = [];
-	return n.firstNorm && a.push(B("lnA", e, 0, [
-		n.stream,
-		"dummy",
-		j(t.attnNormW, "attnNormW"),
-		A(t.attnNormB),
-		"mask",
-		"normed"
-	])), a.push(F("qkv", e, 3 * r, r, 0, [
+function ne(e, t, n) {
+	let r = e.hidden, i = e.intermediate, a = N(e), o = e.heads * e.headDim, s = o + 2 * a * e.headDim, c = [];
+	return n.firstNorm && c.push(G("lnA", e, 0, n.stream, "dummy", I(t.attnNormW, "attnNormW"), F(t.attnNormB), "mask", "normed")), c.push(z("qkv", e, s, r, 0, [
 		n.firstNorm ? "normed" : n.stream,
-		j(t.qkvW, "qkvW"),
-		A(t.qkvB),
+		I(t.qkvW, "qkvW"),
+		F(t.qkvB),
 		"qkv"
-	])), n.rope && a.push({
+	])), e.qkNorm && c.push({
+		name: "qknorm",
+		kernel: "qknorm",
+		constants: {
+			H: e.heads,
+			...a === e.heads ? {} : { KVH: a },
+			D: e.headDim,
+			EPS: e.eps
+		},
+		bind: [
+			"qkv",
+			I(t.qNormW, "qNormW"),
+			I(t.kNormW, "kNormW")
+		],
+		dispatch: ["rows", e.heads + a]
+	}), n.rope && c.push({
 		name: "rope",
 		kernel: "rope",
 		constants: {
 			L: e.length,
 			H: e.heads,
-			D: e.headDim
+			D: e.headDim,
+			...a === e.heads ? {} : { KVH: a }
 		},
 		bind: ["qkv", n.ropeTable ?? "cossin"],
-		dispatch: ["rows", 2 * e.heads]
-	}), a.push(...z(e, n.attnScale, n.window)), a.push(F("attnOut", e, r, r, 0, [
+		dispatch: ["rows", e.heads + a]
+	}), c.push(...U(e, n.attnScale, n.window)), c.push(z("attnOut", e, r, o, 0, [
 		"ctx",
-		j(t.attnOutW, "attnOutW"),
-		A(t.attnOutB),
+		I(t.attnOutW, "attnOutW"),
+		F(t.attnOutB),
 		"attnOut"
-	])), a.push(V("addA", e, [n.stream, "attnOut"])), a.push(B("lnF", e, 0, [
-		n.stream,
-		"dummy",
-		j(t.ffnNormW, "ffnNormW"),
-		A(t.ffnNormB),
-		"mask",
-		"normed"
-	])), n.ffn.kind === "geglu" ? (a.push(F("ffnIn", e, 2 * i, r, 0, [
+	])), c.push(K("addA", e, [n.stream, "attnOut"])), c.push(G("lnF", e, 0, n.stream, "dummy", I(t.ffnNormW, "ffnNormW"), F(t.ffnNormB), "mask", "normed")), n.ffn.kind === "geglu" || n.ffn.kind === "swiglu" ? (c.push(z("ffnIn", e, 2 * i, r, 0, [
 		"normed",
-		j(t.ffnInW, "ffnInW"),
-		A(t.ffnInB),
+		I(t.ffnInW, "ffnInW"),
+		F(t.ffnInB),
 		"mid"
-	])), a.push({
-		name: "geglu",
+	])), c.push({
+		name: n.ffn.kind,
 		kernel: "geglu",
-		constants: { I: i },
+		constants: n.ffn.kind === "swiglu" ? {
+			I: i,
+			ACT: 1
+		} : { I: i },
 		bind: ["mid", "gate"],
 		dispatch: ["rows", 1]
-	}), a.push(F("ffnOut", e, r, i, 0, [
+	}), c.push(z("ffnOut", e, r, i, 0, [
 		"gate",
-		j(t.ffnOutW, "ffnOutW"),
-		A(t.ffnOutB),
+		I(t.ffnOutW, "ffnOutW"),
+		F(t.ffnOutB),
 		"ffnOut"
-	]))) : (a.push(F("lin1", e, n.ffn.width, r, n.ffn.act, [
+	]))) : (c.push(z("lin1", e, n.ffn.width, r, n.ffn.act, [
 		"normed",
-		j(t.ffnInW, "ffnInW"),
-		A(t.ffnInB),
+		I(t.ffnInW, "ffnInW"),
+		F(t.ffnInB),
 		"mid"
-	])), a.push(F("lin2", e, r, n.ffn.width, 0, [
+	])), c.push(z("lin2", e, r, n.ffn.width, 0, [
 		"mid",
-		j(t.ffnOutW, "ffnOutW"),
-		A(t.ffnOutB),
+		I(t.ffnOutW, "ffnOutW"),
+		F(t.ffnOutB),
 		"ffnOut"
-	]))), a.push(V("addF", e, [n.stream, "ffnOut"])), a;
+	]))), c.push(K("addF", e, [n.stream, "ffnOut"])), c;
 }
 //#endregion
 //#region src/plan/spec.ts
-function H(e, t) {
+function re(e, t) {
 	let n = 0;
 	return Array.from(t, (t) => t === e ? e : e + ++n);
 }
-var U = {
+var q = {
 	embedNormW: "embeddings.LayerNorm.weight",
 	embedNormB: "embeddings.LayerNorm.bias",
 	layer: (e) => ({
@@ -714,12 +821,12 @@ var U = {
 		ffnNormW: `layers.${e}.ffn_ln.weight`,
 		ffnNormB: `layers.${e}.ffn_ln.bias`
 	})
-}, W = {
+}, ie = {
 	w: "conv.weight",
 	b: "conv.bias",
 	normW: "conv.ln.weight",
 	normB: "conv.ln.bias"
-}, G = {
+}, ae = {
 	embedNormW: "embeddings.norm.weight",
 	finalNormW: "final_norm.weight",
 	layer: (e) => ({
@@ -731,7 +838,7 @@ var U = {
 		ffnNormW: `layers.${e}.mlp_norm.weight`
 	})
 };
-function ne(e) {
+function oe(e) {
 	return {
 		embedNormW: "embeddings.norm.weight",
 		embedNormB: e.norm ? "embeddings.norm.bias" : void 0,
@@ -753,27 +860,38 @@ function ne(e) {
 		})
 	};
 }
-var re = {
-	...U,
+var se = {
+	...q,
 	layer: (e) => {
-		let { posKey: t, posQuery: n, ...r } = U.layer(e);
+		let { posKey: t, posQuery: n, ...r } = q.layer(e);
 		return r;
 	}
 };
-function ie(e, t) {
-	if (e === "bert" || e === "electra" || e === "roberta" || e === "xlm-roberta" || e === "distilbert") return re;
+function ce(e, t) {
+	if (e === "bert" || e === "electra" || e === "roberta" || e === "xlm-roberta" || e === "distilbert") return se;
 	if (e === "deberta-v2") return t?.conv ? {
-		...U,
-		conv: W
-	} : U;
-	if (e === "modernbert") return t ? ne({
-		attention: t.attention.bias,
-		mlp: t.ffn.bias,
-		norm: t.block.norm.bias
-	}) : G;
+		...q,
+		conv: ie
+	} : q;
+	if (e === "modernbert" || e === "neobert" || e === "eurobert" || e === "qwen3") {
+		if (!t) return ae;
+		let e = oe({
+			attention: t.attention.bias,
+			mlp: t.ffn.bias,
+			norm: t.block.norm.bias
+		});
+		return t.attention.qkNorm ? {
+			...e,
+			layer: (t) => ({
+				...e.layer(t),
+				qNormW: `layers.${t}.q_norm.weight`,
+				kNormW: `layers.${t}.k_norm.weight`
+			})
+		} : e;
+	}
 	throw Error(`no tensor names for family ${e}`);
 }
-function ae(e, t, n = 16) {
+function le(e, t, n = 16) {
 	let r = e.hiddenSize / e.heads, i = {
 		eps: e.layerNormEps,
 		bias: !0
@@ -827,7 +945,7 @@ function ae(e, t, n = 16) {
 		}
 	};
 }
-function oe(e) {
+function ue(e) {
 	let t = e.hiddenSize / e.heads, n = {
 		eps: e.normEps,
 		bias: !1
@@ -886,16 +1004,16 @@ function oe(e) {
 }
 //#endregion
 //#region src/plan/build.ts
-function K(e, t, n, r) {
+function J(e, t, n, r) {
 	let i = e - t, a = n >> 1, o = Math.abs(i), s = i;
 	return o > a && (s = (Math.ceil(Math.log(o / a) / Math.log((r - 1) / a) * (a - 1)) + a) * Math.sign(i)), Math.min(Math.max(s + n, 0), 2 * n - 1);
 }
-function se(e, t, n) {
+function de(e, t, n) {
 	let r = new Uint32Array(e * e);
-	for (let i = 0; i < e; i += 1) for (let a = 0; a < e; a += 1) r[i * e + a] = K(i, a, t, n);
+	for (let i = 0; i < e; i += 1) for (let a = 0; a < e; a += 1) r[i * e + a] = J(i, a, t, n);
 	return r;
 }
-function q(e, t, n) {
+function fe(e, t, n) {
 	let r = n / 2, i = new Float32Array(e * 2 * n);
 	for (let a = 0; a < e; a += 1) for (let e = 0; e < r; e += 1) {
 		let r = a * t ** (-(2 * e) / n);
@@ -903,58 +1021,64 @@ function q(e, t, n) {
 	}
 	return i;
 }
-function J(e, t) {
-	return e === "add" || e === "rope" ? [0] : [t - 1];
-}
-function ce(e, t) {
+function pe(e, t) {
 	for (let n of e) for (let e of [...n.captureOps ?? [], ...n.ops]) {
 		let r = `${n.prefix}${e.name}`;
 		for (let n of e.bind) if (!n.startsWith("w:") && !t.has(n)) throw Error(`plan op ${r}: unknown buffer ${n}`);
-		for (let t of J(e.kernel, e.bind.length)) {
+		for (let t of M(e.kernel, e.bind.length, !!(e.q8 || e.q4))) {
 			let n = e.bind[t];
 			if (e.bind.some((e, r) => r !== t && e === n)) throw Error(`plan op ${r}: writable buffer ${n} is bound twice`);
 		}
 	}
 }
-var le = {
+var me = {
 	relu: 1,
 	gelu: 2,
 	tanh: 3,
 	silu: 4
 };
 function Y(e) {
-	let t = le[e];
+	let t = me[e];
 	if (t === void 0) throw Error(`activation ${e} has no kernel yet`);
 	return t;
 }
-var ue = (e) => {
+var he = (e) => {
 	switch (e.kernel) {
 		case "matmul":
 		case "mmtile":
 		case "mmtile16":
 		case "mmtile8":
+		case "mmvec":
 		case "layernorm":
+		case "rmsnorm":
 		case "embln":
 		case "pool": return e.constants.N;
 		case "geglu": return e.constants.I;
 		case "attention":
 		case "mbattention":
 		case "mbflash":
+		case "flash2":
 		case "attpv": return e.constants.H * e.constants.D;
 		case "gather": return e.constants.D;
 		case "im2col": return e.constants.N * e.constants.KS;
 		default: return 0;
 	}
 };
-function de(e, t, n) {
-	let { length: r, batch: i, f16: a } = n, o = n.tensorNames ?? ie(e.family, e), s = e.hidden, c = e.embeddingSize, l = (e) => Math.ceil(e * (a ? 2 : 4) / 4) * 4, u = r * i, d = t.type === "classify" || t.type === "token" || t.type === "embed", f = t.type === "julia" ? t.options : d ? 0 : n.markers, p = f * i, m = e.block.norm.eps, h = {
+function ge(e, t, n) {
+	let { length: r, batch: i, f16: a } = n, o = n.tensorNames ?? ce(e.family, e), s = e.hidden, c = e.embeddingSize, l = (e) => Math.ceil(e * (a ? 2 : 4) / 4) * 4, u = r * i, d = t.type === "classify" || t.type === "token" || t.type === "embed" || t.type === "decision", f = t.type === "julia" ? t.options : d ? 0 : n.markers, p = f * i, m = e.block.norm.eps, h = {
 		hidden: s,
 		heads: e.heads,
+		kvHeads: e.attention.kvHeads,
 		headDim: e.headDim,
 		intermediate: e.intermediate,
 		rows: u,
 		length: r,
-		eps: m
+		eps: m,
+		normKind: e.block.norm.kind,
+		causal: e.attention.causal,
+		qkNorm: e.attention.qkNorm,
+		q8: n.q8,
+		q4: n.q4
 	}, g = (e, t, n, r = s, i = "rows") => ({
 		name: e,
 		kernel: "layernorm",
@@ -965,47 +1089,49 @@ function de(e, t, n) {
 		},
 		bind: n,
 		dispatch: [i, 1]
-	}), _ = (e, t, n, r, i, a, o) => ({
+	}), _ = (e, t, r, i, a, o, s) => P({
 		name: e,
 		kernel: "matmul",
 		constants: {
 			M: t,
-			N: n,
-			K: r,
-			ACT: i
+			N: r,
+			K: i,
+			ACT: a
 		},
-		bind: a,
-		dispatch: [Math.ceil(n / 16), o]
-	}), v = Math.ceil(p / 16), y = [], b = 0, x = (...e) => e.map((e) => ({
+		bind: o,
+		dispatch: [Math.ceil(r / 16), s]
+	}, n.q8, n.q4), v = Math.ceil(p / 16), y = [], b = 0, x = (...e) => e.map((e) => ({
 		buffer: e,
 		slot: b++
-	})), S = `w:${o.embedNormW}`, C = o.embedNormB ? `w:${o.embedNormB}` : "zero", w = e.embed.positions === "absolute";
-	if (w || e.embed.typeVocab > 0) {
-		let t = e.embed.typeVocab > 0 ? "w:embeddings.type.weight" : "zero", n = e.embed.project ? "embE" : "x", i = [{
+	})), S = e.embed.positions === "absolute", C = !!e.embed.skipNorm && !S && e.embed.typeVocab === 0, w = C ? "emb" : "x";
+	if (C) {
+		if (e.block.order !== "pre") throw Error("embed.skipNorm requires pre-norm blocks");
+	} else if (S || e.embed.typeVocab > 0) {
+		let t = `w:${o.embedNormW}`, n = o.embedNormB ? `w:${o.embedNormB}` : "zero", i = e.embed.typeVocab > 0 ? "w:embeddings.type.weight" : "zero", a = e.embed.project ? "embE" : "x", l = [{
 			name: "embed",
 			kernel: "embln",
 			constants: {
 				N: c,
 				L: r,
-				OFFSET: w ? e.embed.positionOffset : 0,
-				MAXPOS: w ? e.embed.maxPositions : 1,
+				OFFSET: S ? e.embed.positionOffset : 0,
+				MAXPOS: S ? e.embed.maxPositions : 1,
 				EPS: e.embed.norm.eps,
 				MASKMUL: +!!e.embed.maskMultiply,
 				POSIDS: e.embed.padId === void 0 ? 0 : 1
 			},
 			bind: [
 				"emb",
-				w ? "w:embeddings.position.weight" : "zero",
-				t,
+				S ? "w:embeddings.position.weight" : "zero",
+				i,
 				"typeIds",
-				S,
-				C,
+				t,
+				n,
 				"mask",
-				n
+				a
 			],
 			dispatch: ["rows", 1]
 		}];
-		e.embed.project && i.push(_("project", u, s, c, 0, [
+		e.embed.project && l.push(_("project", u, s, c, 0, [
 			"embE",
 			"w:embeddings.project.weight",
 			"w:embeddings.project.bias",
@@ -1013,42 +1139,73 @@ function de(e, t, n) {
 		], "rows16")), y.push({
 			name: "embed",
 			prefix: "",
-			ops: i,
+			ops: l,
 			capture: x("x")
 		});
-	} else e.embed.maskMultiply ? y.push({
-		name: "embed",
-		prefix: "",
-		ops: [g("embed", 1, [
+	} else if (e.embed.maskMultiply) {
+		let t = `w:${o.embedNormW}`, n = o.embedNormB ? `w:${o.embedNormB}` : "zero", r = (r, i, a) => e.embed.norm.kind === "rmsnorm" ? {
+			name: r,
+			kernel: "rmsnorm",
+			constants: {
+				N: c,
+				MODE: i,
+				EPS: e.embed.norm.eps
+			},
+			bind: [
+				"emb",
+				"dummy",
+				t,
+				"mask",
+				a
+			],
+			dispatch: ["rows", 1]
+		} : g(r, i, [
 			"emb",
 			"dummy",
-			S,
-			C,
+			t,
+			n,
+			"mask",
+			a
+		]);
+		y.push({
+			name: "embed",
+			prefix: "",
+			ops: [r("embed", 1, "x")],
+			captureOps: [r("embedPlain", 0, "tmp")],
+			capture: x("tmp", "x")
+		});
+	} else {
+		let t = `w:${o.embedNormW}`, n = o.embedNormB ? `w:${o.embedNormB}` : "zero", r = e.embed.norm.kind === "rmsnorm" ? {
+			name: "embed",
+			kernel: "rmsnorm",
+			constants: {
+				N: c,
+				MODE: 0,
+				EPS: e.embed.norm.eps
+			},
+			bind: [
+				"emb",
+				"dummy",
+				t,
+				"mask",
+				"x"
+			],
+			dispatch: ["rows", 1]
+		} : g("embed", 0, [
+			"emb",
+			"dummy",
+			t,
+			n,
 			"mask",
 			"x"
-		])],
-		captureOps: [g("embedPlain", 0, [
-			"emb",
-			"dummy",
-			S,
-			C,
-			"mask",
-			"tmp"
-		])],
-		capture: x("tmp", "x")
-	}) : y.push({
-		name: "embed",
-		prefix: "",
-		ops: [g("embed", 0, [
-			"emb",
-			"dummy",
-			S,
-			C,
-			"mask",
-			"x"
-		])],
-		capture: x("x")
-	});
+		]);
+		y.push({
+			name: "embed",
+			prefix: "",
+			ops: [r],
+			capture: x("x")
+		});
+	}
 	let T = e.conv;
 	if (T) {
 		if (!o.conv) throw Error("conv without tensor names");
@@ -1086,7 +1243,7 @@ function de(e, t, n) {
 			window: 0
 		});
 	} else {
-		let t = e.attention.window, n = (s / e.heads) ** -.5;
+		let t = e.attention.window, n = e.headDim ** -.5;
 		D = (e) => ({
 			scale: n,
 			window: !t || e % t.globalEvery === 0 ? 0 : t.half
@@ -1095,26 +1252,26 @@ function de(e, t, n) {
 	let O = e.attention.rope, k = !!O && O.thetaGlobal !== O.thetaLocal;
 	for (let t = 0; t < e.layers; t += 1) {
 		let n = o.layer(t), i = D(t), a;
-		if (e.block.order === "post") a = ee(h, n, {
+		if (e.block.order === "post") a = te(h, n, {
 			act: Y(e.ffn.act),
 			attnScale: i.scale,
 			standard: e.attention.kind === "standard",
 			rel: E && {
-				moff: K(0, r - 1, E.buckets, E.maxPositions),
-				nm: K(r - 1, 0, E.buckets, E.maxPositions) - K(0, r - 1, E.buckets, E.maxPositions) + 1
+				moff: J(0, r - 1, E.buckets, E.maxPositions),
+				nm: J(r - 1, 0, E.buckets, E.maxPositions) - J(0, r - 1, E.buckets, E.maxPositions) + 1
 			}
 		});
 		else {
-			let r = e.block.firstNormIdentity && t === 0, o = e.ffn.kind === "geglu" ? { kind: "geglu" } : {
+			let r = e.block.firstNormIdentity && t === 0, o = e.ffn.kind === "geglu" ? { kind: "geglu" } : e.ffn.kind === "swiglu" ? { kind: "swiglu" } : {
 				kind: "mlp",
 				width: e.intermediate,
 				act: Y(e.ffn.act)
 			};
-			a = te(h, r ? {
+			a = ne(h, r ? {
 				...n,
 				attnNormW: void 0
 			} : n, {
-				stream: "x",
+				stream: w,
 				firstNorm: !r,
 				attnScale: i.scale,
 				window: i.window,
@@ -1129,7 +1286,7 @@ function de(e, t, n) {
 			prefix: `L${t}.`,
 			ops: a,
 			skippable: !0,
-			...c ? {} : { capture: x("x") }
+			...c ? {} : { capture: x(w) }
 		}), c && o.conv && y.push({
 			name: "conv",
 			prefix: "Conv.",
@@ -1143,7 +1300,7 @@ function de(e, t, n) {
 					L: r
 				},
 				bind: ["convOut", "x"],
-				dispatch: [P(u, s), 1]
+				dispatch: [ee(u, s), 1]
 			}, g("lnConv", 1, [
 				"convOut",
 				"dummy",
@@ -1155,29 +1312,46 @@ function de(e, t, n) {
 			capture: x("x")
 		});
 	}
-	let A = "x";
+	let A = w;
 	if (e.block.finalNorm) {
 		if (!o.finalNormW) throw Error("finalNorm without a tensor name");
+		let t = e.block.norm.kind === "rmsnorm" ? {
+			name: "final",
+			kernel: "rmsnorm",
+			constants: {
+				N: s,
+				MODE: 0,
+				EPS: m
+			},
+			bind: [
+				w,
+				"dummy",
+				`w:${o.finalNormW}`,
+				"mask",
+				"tmp"
+			],
+			dispatch: ["rows", 1]
+		} : g("final", 0, [
+			w,
+			"dummy",
+			`w:${o.finalNormW}`,
+			o.finalNormB ? `w:${o.finalNormB}` : "zero",
+			"mask",
+			"tmp"
+		]);
 		y.push({
 			name: "final",
 			prefix: "",
-			ops: [g("final", 0, [
-				"x",
-				"dummy",
-				`w:${o.finalNormW}`,
-				o.finalNormB ? `w:${o.finalNormB}` : "zero",
-				"mask",
-				"tmp"
-			])],
+			ops: [t],
 			capture: x("tmp")
 		}), A = "tmp";
 	}
-	let j, M = [], N = p, F = 1, I = "logits", L = !1;
+	let j, N = [], F = p, I = 1, L = "logits", R = !1;
 	if (t.type === "classify" || t.type === "token" || t.type === "embed") {
 		let e = t.type === "token", n = e ? u : i, a = e ? "rows16" : Math.ceil(i / 16), o = A, c = s, l = [];
 		if (!e) {
 			let e = t.pool === "cls" ? "first" : t.pool;
-			e === "first" ? (L = !0, l.push({
+			e === "first" ? (R = !0, l.push({
 				name: "gather",
 				kernel: "gather",
 				constants: {
@@ -1205,7 +1379,7 @@ function de(e, t, n) {
 					"states"
 				],
 				dispatch: [Math.ceil(s / 64), i]
-			}), M.push({
+			}), N.push({
 				id: "states",
 				elements: i * s,
 				final: !1
@@ -1231,7 +1405,7 @@ function de(e, t, n) {
 						u
 					],
 					dispatch: [e ? "rows" : i, 1]
-				}), M.push({
+				}), N.push({
 					id: u,
 					elements: n * c,
 					final: a
@@ -1245,19 +1419,71 @@ function de(e, t, n) {
 				`w:${r.name}.weight`,
 				r.bias ? `w:${r.name}.bias` : "zero",
 				d
-			], a)), M.push({
+			], a)), N.push({
 				id: d,
 				elements: n * r.out,
 				final: u
 			}), o = d, c = r.out;
 		}), !t.steps.length) {
 			if (e) throw Error("a token head needs at least one dense step");
-			M.find((e) => e.id === "states").final = !0;
+			N.find((e) => e.id === "states").final = !0;
 		}
-		I = o, N = n, F = c, y.push({
+		L = o, F = n, I = c, y.push({
 			name: "head",
 			prefix: "head.",
 			ops: l
+		});
+	} else if (t.type === "decision") {
+		let e = [];
+		t.pool === "first" ? (R = !0, e.push({
+			name: "gather",
+			kernel: "gather",
+			constants: {
+				K: 1,
+				D: s,
+				L: r
+			},
+			bind: [
+				"first",
+				A,
+				"states"
+			],
+			dispatch: [1, 1]
+		})) : e.push({
+			name: "pool",
+			kernel: "pool",
+			constants: {
+				L: r,
+				N: s,
+				MODE: 2
+			},
+			bind: [
+				A,
+				"mask",
+				"states"
+			],
+			dispatch: [Math.ceil(s / 64), i]
+		}), N.push({
+			id: "states",
+			elements: i * s,
+			final: !1
+		}), N.push({
+			id: "candW",
+			elements: t.candidates * s,
+			final: !1
+		}), N.push({
+			id: "out",
+			elements: i * t.candidates,
+			final: !0
+		}), e.push(_("decision", i, t.candidates, s, 0, [
+			"states",
+			"candW",
+			"zero",
+			"out"
+		], Math.ceil(i / 16))), L = "out", F = i, I = t.candidates, y.push({
+			name: "head",
+			prefix: "head.",
+			ops: e
 		});
 	} else if (t.type === "gliner2") {
 		let e = t.hidden;
@@ -1323,7 +1549,7 @@ function de(e, t, n) {
 					L: r
 				},
 				bind: ["tmp", "typeRow"],
-				dispatch: [P(u, s), 1]
+				dispatch: [ee(u, s), 1]
 			}],
 			capture: x("tmp")
 		}), j = {
@@ -1349,7 +1575,7 @@ function de(e, t, n) {
 			y.push({
 				name: `head${n}`,
 				prefix: `head${n}.`,
-				ops: te(h, i, {
+				ops: ne(h, i, {
 					stream: "tmp",
 					firstNorm: !0,
 					attnScale: (s / e.heads) ** -.5,
@@ -1420,18 +1646,18 @@ function de(e, t, n) {
 			]
 		});
 	}
-	let R = y.flatMap((e) => [...e.captureOps ?? [], ...e.ops]), z = /* @__PURE__ */ new Map();
-	for (let e of R) {
-		let t = e.bind[J(e.kernel, e.bind.length)[0]], n = ue(e);
-		n > 0 && z.set(t, Math.max(z.get(t) ?? 0, n));
+	let z = y.flatMap((e) => [...e.captureOps ?? [], ...e.ops]), B = /* @__PURE__ */ new Map();
+	for (let e of z) {
+		let t = e.bind[M(e.kernel, e.bind.length, !!(e.q8 || e.q4))[0]], n = he(e);
+		n > 0 && B.set(t, Math.max(B.get(t) ?? 0, n));
 	}
-	let B = /* @__PURE__ */ new Set([
+	let V = /* @__PURE__ */ new Set([
 		"states",
 		"kNormed",
 		"h1",
 		"raw"
-	]), V = [], H = (e, t, n = "rw", r) => {
-		V.push(r ? {
+	]), H = [], U = (e, t, n = "rw", r) => {
+		H.push(r ? {
 			id: e,
 			bytes: t,
 			usage: n,
@@ -1441,13 +1667,13 @@ function de(e, t, n) {
 			bytes: t,
 			usage: n
 		});
-	}, U = (e, t = "rw") => {
-		let n = z.get(e);
-		n !== void 0 && H(e, l((B.has(e) ? p : u) * n), t);
+	}, W = (e, t = "rw") => {
+		let n = B.get(e);
+		n !== void 0 && U(e, l((V.has(e) ? p : u) * n), t);
 	};
-	H("emb", l(u * c)), e.embed.project && H("embE", l(u * c)), (e.embed.positions === "absolute" || e.embed.typeVocab > 0) && H("typeIds", u * 4);
-	for (let e of ["x", "tmp"]) z.has(e) && H(e, l(u * z.get(e)), "rwSrc");
-	T && (H("cols", l(u * T.kernel * s)), H("convOut", l(u * s)));
+	U("emb", l(u * c), C ? "rwSrc" : "rw"), e.embed.project && U("embE", l(u * c)), (e.embed.positions === "absolute" || e.embed.typeVocab > 0) && U("typeIds", u * 4);
+	for (let e of ["x", "tmp"]) B.has(e) && U(e, l(u * B.get(e)), "rwSrc");
+	T && (U("cols", l(u * T.kernel * s)), U("convOut", l(u * s)));
 	for (let e of [
 		"normed",
 		"qkv",
@@ -1460,46 +1686,47 @@ function de(e, t, n) {
 		"kNormed",
 		"h1",
 		"raw"
-	]) d && B.has(e) || U(e);
-	H("mask", u * 4), R.some((e) => e.bind.includes("kinfo")) && H("kinfo", 8 * i);
-	let W = R.filter((e) => e.kernel === "attscore");
+	]) d && V.has(e) || W(e);
+	U("mask", u * 4), z.some((e) => e.bind.includes("kinfo")) && U("kinfo", 8 * i);
+	let G = z.filter((e) => e.kernel === "attscore");
 	for (let e of ["c2p", "p2c"]) {
-		let t = R.filter((t) => t.kernel === "attrel" && t.bind[4] === e);
-		t.length && H(e, Math.max(...t.map((e) => e.constants.ROWS * e.constants.H * e.constants.NM * 4)));
+		let t = z.filter((t) => t.kernel === "attrel" && t.bind[4] === e);
+		t.length && U(e, Math.max(...t.map((e) => e.constants.ROWS * e.constants.H * e.constants.NM * 4)));
 	}
-	if (W.length && H("scores", Math.max(...W.map((e) => e.constants.ROWS * e.constants.H * e.constants.L * 4))), R.some((e) => e.bind.includes("dummy")) && H("dummy", 4, "storage"), d) {
-		for (let e of M) H(e.id, l(e.elements), e.final ? "logits" : "rw");
-		L && H("first", 3 * i * 4, "rw", new Uint32Array(3 * i));
-	} else H("packed", 3 * p * 4), H("logits", p * 4, "logits");
+	if (G.length && U("scores", Math.max(...G.map((e) => e.constants.ROWS * e.constants.H * e.constants.L * 4))), z.some((e) => e.bind.includes("dummy")) && U("dummy", 4, "storage"), d) {
+		for (let e of N) U(e.id, l(e.elements), e.final ? "logits" : "rw");
+		R && U("first", 3 * i * 4, "rw", new Uint32Array(3 * i));
+	} else U("packed", 3 * p * 4), U("logits", p * 4, "logits");
 	if (E) {
-		let e = se(r, E.buckets, E.maxPositions);
-		H("relidx", e.byteLength, "rw", e);
+		let e = de(r, E.buckets, E.maxPositions);
+		U("relidx", e.byteLength, "rw", e);
 	}
 	if (O && !k) {
-		let t = q(r, O.thetaGlobal, e.headDim);
-		H("cossin", t.byteLength, "rw", t);
+		let t = fe(r, O.thetaGlobal, e.headDim);
+		U("cossin", t.byteLength, "rw", t);
 	} else if (O) {
-		let t = q(r, O.thetaGlobal, e.headDim), n = q(r, O.thetaLocal, e.headDim);
-		H("cossinG", t.byteLength, "rw", t), H("cossinL", n.byteLength, "rw", n);
+		let t = fe(r, O.thetaGlobal, e.headDim), n = fe(r, O.thetaLocal, e.headDim);
+		U("cossinG", t.byteLength, "rw", t), U("cossinL", n.byteLength, "rw", n);
 	}
-	j && H("typeRow", l(i * s));
-	let G = R.filter((e) => e.bind.includes("zero"));
-	if (G.length) {
-		let e = Math.max(...G.map((e) => e.constants.N));
-		H("zero", l(e), "rw", new Uint8Array(l(e)));
+	j && U("typeRow", l(i * s));
+	let K = z.filter((e) => e.bind.includes("zero"));
+	if (K.length) {
+		let e = Math.max(...K.map((e) => e.constants.N));
+		U("zero", l(e), "rw", new Uint8Array(l(e)));
 	}
-	return ce(y, new Set(V.map((e) => e.id))), {
+	return pe(y, new Set(H.map((e) => e.id))), {
 		f16: a,
 		length: r,
 		batch: i,
 		markers: f,
 		embeddingSize: c,
-		buffers: V,
+		buffers: H,
 		segments: y,
 		inputs: d ? {
 			embeddings: "emb",
 			mask: "mask",
-			...e.embed.positions === "absolute" || e.embed.typeVocab > 0 ? { typeIds: "typeIds" } : {}
+			...e.embed.positions === "absolute" || e.embed.typeVocab > 0 ? { typeIds: "typeIds" } : {},
+			...t.type === "decision" ? { candidates: "candW" } : {}
 		} : {
 			embeddings: "emb",
 			mask: "mask",
@@ -1507,11 +1734,11 @@ function de(e, t, n) {
 		},
 		rowSelect: j,
 		output: d ? {
-			buffer: I,
-			bytes: l(N * F),
+			buffer: L,
+			bytes: l(F * I),
 			dtype: "storage",
-			rows: N,
-			cols: F
+			rows: F,
+			cols: I
 		} : {
 			buffer: "logits",
 			bytes: p * 4,
@@ -1545,14 +1772,14 @@ function Q(e) {
 	for (let e = 0; e < t.length; e += 1) t[e] /= r;
 	return t;
 }
-function fe(e) {
+function _e(e) {
 	let t = 0;
 	for (let n = 0; n < e.length; n += 1) t += e[n] * e[n];
 	let n = Math.max(Math.sqrt(t), 1e-12), r = new Float32Array(e.length);
 	for (let t = 0; t < e.length; t += 1) r[t] = e[t] / n;
 	return r;
 }
-function pe(e, t) {
+function ve(e, t) {
 	let n = Array.from({ length: t }, (e, t) => `LABEL_${t}`);
 	for (let [r, i] of Object.entries(e ?? {})) {
 		let e = Number(r);
@@ -1571,7 +1798,7 @@ function $(e, t) {
 	}
 	return r;
 }
-function me(e) {
+function ye(e) {
 	return e.startsWith("B-") ? {
 		begin: !0,
 		tag: e.slice(2)
@@ -1583,7 +1810,7 @@ function me(e) {
 		tag: e
 	};
 }
-function he(e, t, n, r, i = ["O"]) {
+function be(e, t, n, r, i = ["O"]) {
 	let a = t.length, o = [], s = $(e, a);
 	for (let i = 0; i < s.length; i += 1) r[i] || o.push({
 		label: t[s[i]],
@@ -1604,14 +1831,14 @@ function he(e, t, n, r, i = ["O"]) {
 	};
 	for (let e of o) {
 		if (l.length) {
-			let t = me(e.label), n = me(l[l.length - 1].label);
+			let t = ye(e.label), n = ye(l[l.length - 1].label);
 			(t.tag !== n.tag || t.begin) && (u(), l = []);
 		}
 		l.push(e);
 	}
 	return u(), c.filter((e) => !i.includes(e.group));
 }
-function ge(e, t, n) {
+function xe(e, t, n) {
 	let r = new Float32Array(e.length), i = /* @__PURE__ */ new Map();
 	for (let r = 0; r < e.length; r += 1) {
 		if (n[r] <= .5) continue;
@@ -1629,11 +1856,11 @@ function ge(e, t, n) {
 }
 //#endregion
 //#region src/encoder.ts
-var _e = 16, ve = [128, 512], ye = 8, be = () => import("./tokenizer.js");
-async function xe(e) {
+var Se = 16, Ce = [128, 512], we = 8, Te = () => import("./tokenizer.js");
+async function Ee(e) {
 	let t, n;
 	try {
-		let [r, i] = await Promise.all([be(), fetch(e)]);
+		let [r, i] = await Promise.all([Te(), fetch(e)]);
 		if (n = r.JsonTokenizer, !i.ok) throw Error(`fetch ${e}: ${i.status}`);
 		t = await i.arrayBuffer();
 	} catch (e) {
@@ -1654,13 +1881,14 @@ async function xe(e) {
 		};
 	}
 }
-var Se = class e {
+var De = class e {
 	backend;
 	words;
 	spec;
 	head;
 	task;
 	precision;
+	activations;
 	plans = /* @__PURE__ */ new Map();
 	batchPlans = /* @__PURE__ */ new Map();
 	batchFit = /* @__PURE__ */ new Map();
@@ -1672,52 +1900,59 @@ var Se = class e {
 	precisionNote;
 	wordsMode = "full";
 	recommendedPrecision;
+	quantScheme;
+	q8Names;
+	q4Names;
+	decisionPlans = /* @__PURE__ */ new Map();
 	labels = [];
 	textMaxLength = 0;
-	constructor(e, t, n, r, i, a) {
-		this.backend = e, this.words = t, this.spec = n, this.head = r, this.task = i, this.precision = a;
+	constructor(e, t, n, r, i, a, o) {
+		this.backend = e, this.words = t, this.spec = n, this.head = r, this.task = i, this.precision = a, this.activations = o;
 	}
 	static async load(t, n = {}) {
 		let r = t.backend === "wasm";
 		if (r && t.precision === "f16") throw Error("the WASM path runs the f32 manifest");
-		r || m().catch(() => void 0);
-		let i = t.precision !== "f32", a = performance.now(), o = r ? f(t.manifestUrl) : t.manifestUrl, s = l(o), c = r ? void 0 : await E(i, t.limits !== "default"), d = await u(o, r ? "f32" : t.precision, await s), p = d.manifest, g = d.url, _ = performance.now() - a;
-		if (p.format !== "kleinhirn-weights-2" || !p.spec) throw Error(`EncoderModel needs kleinhirn-weights-2, manifest is ${p.format}`);
-		let v = p.words?.dtype ?? p.tensors[0]?.dtype ?? "f32";
-		if (c && v === "f16" && !c.hasF16) throw Error("f16 manifest but adapter lacks shader-f16; use the f32 manifest");
-		if (r && v !== "f32") throw Error(`the WASM path needs an f32 manifest, ${g} holds ${v}`);
-		if (t.precision && t.precision !== "auto" && t.precision !== v) throw Error(`precision ${t.precision} requested but manifest is ${v}`);
-		let y = g.slice(0, g.lastIndexOf("/") + 1), b = p.tokenizer ? xe(y + p.tokenizer) : void 0, x = await h(g, p, c, n.wasmTransport, {
+		r || h().catch(() => void 0);
+		let i = t.precision !== "f32", a = performance.now(), o = r ? p(t.manifestUrl) : t.manifestUrl, s = l(o), c = r ? void 0 : await O(i, t.limits !== "default"), d = await s, f = await u(o, r ? t.precision ?? "auto" : t.precision, d), m = f.manifest, _ = f.url, v = performance.now() - a;
+		if (m.format !== "kleinhirn-weights-2" || !m.spec) throw Error(`EncoderModel needs kleinhirn-weights-2, manifest is ${m.format}`);
+		let y = m.quant?.scheme === "q4-g32" ? "q4" : m.quant ? "q8" : m.words?.dtype ?? m.tensors[0]?.dtype ?? "f32", b = y === "q4" || y === "q8";
+		if (c && y === "f16" && !c.hasF16) throw Error("f16 manifest but adapter lacks shader-f16; use the f32 manifest");
+		if (r && y !== "f32" && !b) throw Error(`the WASM path needs an f32, q8 or q4 manifest, ${_} holds ${y}`);
+		if (t.precision && t.precision !== "auto" && t.precision !== y) throw Error(`precision ${t.precision} requested but manifest is ${y}`);
+		let x = b ? t.f16Activations !== !1 && c?.hasF16 ? "f16" : "f32" : y, S = _.slice(0, _.lastIndexOf("/") + 1), C = m.tokenizer ? Ee(S + m.tokenizer) : void 0, w = await g(_, m, c, n.wasmTransport, {
 			build: t.wasmBuild,
 			threads: t.threads,
 			split: t.wasmSplit,
-			batchPlans: t.wasmBatchPlans
-		}, t.words), { backend: S, words: C } = x, w = p.spec, T = new e(S, C, w, p.head, p.task ?? "", v);
-		T.precisionNote = d.note, T.wordsMode = t.words ?? "full", T.recommendedPrecision = p.recommendedPrecision;
-		let D = await b;
-		D?.error === void 0 ? D && (T.tokenizer = D.tokenizer) : T.tokenizerError = D.error;
-		let O = T.head;
-		T.labels = O.type === "classify" || O.type === "token" ? pe(p.labels, O.classes) : Object.entries(p.labels ?? {}).sort((e, t) => Number(e[0]) - Number(t[0])).map(([, e]) => e);
-		let k = p.sentenceTransformers, A = Math.max(...t.buckets ?? ve);
-		T.textMaxLength = t.maxLength ?? Math.min(p.maxLength ?? Math.min(w.embed.maxPositions - w.embed.positionOffset, k?.maxSeqLength ?? Infinity), A), T.downloadBytes = x.downloadBytes + (D?.bytes ?? 0), T.loadTiming = {
-			...x.timing,
-			manifestMs: _,
+			batchPlans: t.wasmBatchPlans,
+			q8: t.wasmQ8
+		}, t.words, b && x === "f32", y !== "q4" && t.webgpuQ8 !== "int8"), { backend: T, words: E } = w, D = m.spec, k = new e(T, E, D, m.head, m.task ?? "", y, x);
+		y === "q8" ? (k.q8Names = new Set(m.tensors.filter((e) => e.dtype === "q8").map((e) => e.name)), k.quantScheme = m.quant?.scheme) : y === "q4" && (k.q4Names = new Set(m.tensors.filter((e) => e.dtype === "q4").map((e) => e.name)), k.quantScheme = m.quant?.scheme), k.precisionNote = f.note, k.wordsMode = t.words ?? "full", k.recommendedPrecision = d.recommendedPrecision;
+		let A = await C;
+		A?.error === void 0 ? A && (k.tokenizer = A.tokenizer) : k.tokenizerError = A.error;
+		let j = k.head;
+		k.labels = j.type === "classify" || j.type === "token" ? ve(m.labels, j.classes) : Object.entries(m.labels ?? {}).sort((e, t) => Number(e[0]) - Number(t[0])).map(([, e]) => e);
+		let M = m.sentenceTransformers, N = Math.max(...t.buckets ?? Ce);
+		k.textMaxLength = t.maxLength ?? Math.min(m.maxLength ?? Math.min(D.embed.maxPositions - D.embed.positionOffset, M?.maxSeqLength ?? Infinity), N), k.downloadBytes = w.downloadBytes + (A?.bytes ?? 0), k.loadTiming = {
+			...w.timing,
+			manifestMs: v,
 			planMs: 0
 		};
-		let j = performance.now();
-		return await S.prepare(() => {
-			for (let e of t.buckets ?? ve) {
-				let t = T.planFor(e, 1);
-				S.check(t), T.plans.set(e, S.runner(t));
+		let P = performance.now();
+		return await T.prepare(() => {
+			for (let e of t.buckets ?? Ce) {
+				let t = k.planFor(e, 1);
+				T.check(t), k.plans.set(e, T.runner(t));
 			}
-		}), T.loadTiming.planMs = performance.now() - j, T;
+		}), k.loadTiming.planMs = performance.now() - P, k;
 	}
-	planFor(e, t) {
-		return de(this.spec, this.head, {
+	planFor(e, t, n) {
+		return ge(this.spec, n ?? this.head, {
 			length: e,
 			batch: t,
 			markers: 0,
-			f16: this.precision === "f16"
+			f16: this.activations === "f16",
+			q8: this.q8Names,
+			q4: this.q4Names
 		});
 	}
 	makePlan(e, t) {
@@ -1747,7 +1982,7 @@ var Se = class e {
 			}
 			let { padId: e, maxPositions: o } = this.spec.embed;
 			if (e !== void 0) {
-				let n = H(e, a.inputIds);
+				let n = re(e, a.inputIds);
 				for (let a = 0; a < t; a += 1) {
 					let s = a < n.length ? n[a] : e;
 					if (s >= o || s > 65535) throw Error(`position row ${s} of id ${a} is outside the ${o} position rows`);
@@ -1763,6 +1998,7 @@ var Se = class e {
 	get cols() {
 		let e = this.head;
 		if (e.type === "classify" || e.type === "token") return e.classes;
+		if (e.type === "decision") return e.candidates;
 		if (e.type === "embed") {
 			let t = this.spec.hidden;
 			for (let n of e.steps) n.op === "dense" && (t = n.out);
@@ -1813,6 +2049,56 @@ var Se = class e {
 			return Z(i.data, "engine output"), t.capture && (i.capture = await r.readCapture(), i.captureSlotElements = r.length * this.spec.hidden), i;
 		}));
 	}
+	async decideIds(e, t, n = {}) {
+		if (this.head.type !== "decision") throw Error(`decideIds requires a decision head, this model has ${this.head.type}`);
+		let r = e.length;
+		if (r === 0) throw Error("empty input");
+		if (t.length === 0) throw Error("empty candidate list");
+		this.checkPositions(r);
+		let i = performance.now(), o = n.bucket === void 0 ? this.pickBucket(r) : this.plans.get(n.bucket);
+		if (!o) throw Error(`bucket ${n.bucket} not loaded`);
+		let s = t.length, c = s <= this.head.candidates ? this.head.candidates : s, l = o;
+		if (c !== this.head.candidates) {
+			let e = `${o.length}:${c}`, t = this.decisionPlans.get(e);
+			if (!t) {
+				let n = this.planFor(o.length, 1, {
+					...this.head,
+					candidates: c
+				});
+				this.backend.check(n), t = this.backend.runner(n), this.decisionPlans.set(e, t);
+			}
+			l = t;
+		}
+		let u = a(this.words, [{ inputIds: e }, { inputIds: t }]);
+		u && await u;
+		let d = performance.now(), f = { inputIds: e }, p = await this.enqueue(() => this.backend.call(() => {
+			let { mask: e, typeIds: n } = this.maskAndTypes([f], l.length), i = this.spec.embeddingSize, a = this.activations === "f16" ? new Uint16Array(c * i) : new Float32Array(c * i);
+			for (let e = 0; e < s; e += 1) this.words.copyRow(t[e], a, e * i);
+			l.upload({
+				embeddings: this.wordRows([f], l.length),
+				mask: e,
+				typeIds: n,
+				candidates: a
+			}), l.run(r, !1);
+		}, async () => {
+			let e = (await l.readOutput()).slice(0, s);
+			return Z(e, "decision logits"), e;
+		})), m = performance.now() - d, h = new Float32Array(Q(p)), g = 0;
+		for (let e = 1; e < h.length; e += 1) h[e] > h[g] && (g = e);
+		return {
+			logits: p,
+			probs: h,
+			best: g,
+			timing: {
+				runMs: m,
+				totalMs: performance.now() - i
+			}
+		};
+	}
+	async decide(e, t, n = {}) {
+		let r = this.requireTokenizer().encode(e, null, { maxLength: this.textMaxLength });
+		return this.decideIds(r.ids, t, n);
+	}
 	batchPlan(e, t) {
 		let n = `${e}:${t}`, r = this.batchFit.get(n);
 		if (r === 1) return;
@@ -1820,7 +2106,7 @@ var Se = class e {
 		if (i) return i;
 		let a = r === void 0 ? this.backend.fitBatch((t) => this.planFor(e, t), t) : this.planFor(e, r);
 		if (this.batchFit.set(n, a ? a.batch : 1), !a) return;
-		if (this.batchPlans.size >= ye) {
+		if (this.batchPlans.size >= we) {
 			let e = this.batchPlans.keys().next().value;
 			this.batchPlans.get(e)?.destroy(), this.batchPlans.delete(e);
 		}
@@ -1834,7 +2120,7 @@ var Se = class e {
 		let r = t === void 0 ? this.pickBucket(n) : this.plans.get(t);
 		if (!r) throw Error(`bucket ${t} not loaded`);
 		if (n > r.length) throw new X(`batch exceeds bucket ${r.length}`);
-		let i = v(e.length), o = Math.min(r.length, S(n)), s = a(this.words, e);
+		let i = y(e.length), o = Math.min(r.length, C(n)), s = a(this.words, e);
 		return s && await s, this.enqueue(async () => {
 			let t = [], n;
 			for (; t.length < e.length;) {
@@ -1869,8 +2155,8 @@ var Se = class e {
 	async runIdsBatch(e, t = {}) {
 		for (let [t, n] of e.entries()) if (n.inputIds.length === 0) throw Error(`empty input (input ${t})`);
 		let n = e.map((e, t) => t).sort((t, n) => e[t].inputIds.length - e[n].inputIds.length || t - n), r = Array(e.length);
-		for (let i = 0; i < n.length; i += _) {
-			let a = n.slice(i, i + _), o = await this.runChunk(a.map((t) => e[t]), t.bucket);
+		for (let i = 0; i < n.length; i += v) {
+			let a = n.slice(i, i + v), o = await this.runChunk(a.map((t) => e[t]), t.bucket);
 			a.forEach((e, t) => {
 				r[e] = o[t];
 			});
@@ -1936,8 +2222,8 @@ var Se = class e {
 	async rerank(e, t) {
 		if (this.requireHead("classify"), this.cols !== 1) throw Error(`rerank needs a one-logit head, this model has ${this.cols}`);
 		let n = [];
-		for (let r = 0; r < t.length; r += _e) {
-			let i = await this.runIdsBatch(t.slice(r, r + _e).map((t) => this.textInput(e, t)));
+		for (let r = 0; r < t.length; r += Se) {
+			let i = await this.runIdsBatch(t.slice(r, r + Se).map((t) => this.textInput(e, t)));
 			for (let e of i) n.push(e.data[0]);
 		}
 		return {
@@ -1948,7 +2234,7 @@ var Se = class e {
 	async embed(e, t = {}) {
 		this.requireHead("embed");
 		let n = t.prompt ?? "", r = await this.runIdsBatch(e.map((e) => this.textInput(n + e, null))), i = this.head.normalize === !0;
-		return r.map((e) => i ? fe(e.data) : e.data);
+		return r.map((e) => i ? _e(e.data) : e.data);
 	}
 	async tokenClassify(e) {
 		this.requireHead("token");
@@ -1957,7 +2243,7 @@ var Se = class e {
 			typeIds: t.typeIds
 		}), r = n.cols, i = new Float32Array(n.rows * r);
 		for (let e = 0; e < n.rows; e += 1) i.set(Q(n.data.subarray(e * r, (e + 1) * r)), e * r);
-		return he(i, this.labels, t.offsets, t.specialTokensMask).map((t) => ({
+		return be(i, this.labels, t.offsets, t.specialTokensMask).map((t) => ({
 			...t,
 			text: e.slice(t.start, t.end)
 		}));
@@ -1971,9 +2257,11 @@ var Se = class e {
 	info() {
 		return {
 			precision: this.precision,
+			activations: this.activations,
+			...this.quantScheme ? { quant: this.quantScheme } : {},
 			...this.recommendedPrecision ? { recommendedPrecision: this.recommendedPrecision } : {},
 			...this.precisionNote ? { precisionNote: this.precisionNote } : {},
-			buildId: "mv690uvg",
+			buildId: "mxuq2aki",
 			...this.backend.info(),
 			family: this.spec.family,
 			task: this.task,
@@ -1981,7 +2269,7 @@ var Se = class e {
 			textMaxLength: this.textMaxLength,
 			hasTokenizer: this.tokenizer !== null,
 			words: r(this.words, this.wordsMode),
-			batchSizes: [...g],
+			batchSizes: [..._],
 			gpuBytes: this.backend.kind === "webgpu" ? this.liveGpuBytes() : null,
 			downloadBytes: this.downloadBytes,
 			loadTiming: this.loadTiming
@@ -1990,9 +2278,9 @@ var Se = class e {
 	dispose() {
 		this.backend.dispose();
 	}
-}, Ce = () => import("./gliner-BsX8tg3h.js"), we = () => import("./julia-ELHMs-3J.js"), Te = { load: async (e, t) => (e.backend !== "wasm" && m().catch(() => void 0), (await Ce()).Kleinhirn.load(e, t)) };
-async function Ee(e) {
-	let t = e.backend ?? "auto", n = await l(e.manifestUrl), r = async (e) => Oe(n) ? (await we()).JuliaEngine.load(e, n) : ke(n) ? Se.load(De(e)) : Te.load(e), i = {
+}, Oe = () => import("./gliner-hDrr6HVB.js"), ke = () => import("./julia-CCiUxAdE.js"), Ae = { load: async (e, t) => (e.backend !== "wasm" && h().catch(() => void 0), (await Oe()).Kleinhirn.load(e, t)) };
+async function je(e) {
+	let t = e.backend ?? "auto", n = await l(e.manifestUrl), r = async (e) => Ne(n) ? (await ke()).JuliaEngine.load(e, n) : Pe(n) ? De.load(Me(e)) : Ae.load(e), i = {
 		...e,
 		backend: "wasm",
 		precision: "f32"
@@ -2007,7 +2295,7 @@ async function Ee(e) {
 	} catch {}
 	return r(i);
 }
-function De(e) {
+function Me(e) {
 	return {
 		manifestUrl: e.manifestUrl,
 		limits: e.limits,
@@ -2016,11 +2304,11 @@ function De(e) {
 		buckets: e.buckets?.map((e) => typeof e == "number" ? e : e.length)
 	};
 }
-function Oe(e) {
+function Ne(e) {
 	return e.encoder?.arch === "modernbert-julia";
 }
-function ke(e) {
+function Pe(e) {
 	return e.format === "kleinhirn-weights-2";
 }
 //#endregion
-export { X as BucketOverflowError, o as C, Se as EncoderModel, Te as Kleinhirn, d as S, r as T, C as _, T as a, m as b, k as c, _ as d, S as f, b as g, ge as groupSoftmax, v as h, oe as i, g as l, Ee as loadEngine, x as m, de as n, E as o, w as p, ae as r, O as s, Z as t, y as u, f as v, a as w, l as x, h as y };
+export { X as BucketOverflowError, l as C, r as D, a as E, De as EncoderModel, Ae as Kleinhirn, h as S, o as T, y as _, z as a, p as b, O as c, _ as d, b as f, S as g, xe as groupSoftmax, T as h, ue as i, A as l, je as loadEngine, C as m, ge as n, M as o, v as p, le as r, D as s, Z as t, j as u, x as v, f as w, g as x, w as y };
