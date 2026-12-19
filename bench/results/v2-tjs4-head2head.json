@@ -1,0 +1,172 @@
+{
+  "date": "2026-12-19T19:03:53.254Z",
+  "commit": "ac3cdb8",
+  "hardware": "Apple M1 Pro 16 GB",
+  "browser": "Playwright-Chromium 151 (Metal WebGPU)",
+  "transformersJsVersion": "4.3.2",
+  "bundledOrtVersion": "1.31.0-dev.20260914-8d85527a0",
+  "corpus": "tests/corpus/texts1000.json (100 evenly spaced real texts)",
+  "warmup": 15,
+  "n": 100,
+  "startLoad1m": 7.04,
+  "bundle": {
+    "kleinhirn": {
+      "coreGz9": 17880,
+      "webgpuBackendGz9": 14915,
+      "totalGz9": 32795
+    },
+    "transformersJsV4": {
+      "transformersMinJsRaw": 587917,
+      "transformersMinJsGz9": 170660,
+      "ortJsepMjsRaw": 46851,
+      "ortJsepMjsGz9": 15697,
+      "ortJsepWasmRaw": 28352885,
+      "ortJsepWasmGz9": 6632365,
+      "totalGz9": 6818722,
+      "totalRaw": 28987653
+    },
+    "ratio": 207.9
+  },
+  "geomeanSpeedup": 3.613,
+  "models": [
+    {
+      "id": "minilm",
+      "label": "all-MiniLM-L6-v2",
+      "family": "BERT",
+      "task": "feature-extraction",
+      "compareLabel": "fp16 vs fp16",
+      "load1m": 6.71,
+      "kleinhirn": {
+        "precision": "f16",
+        "medianMs": 2.428,
+        "p95Ms": 4.535,
+        "loadMs": 155.7,
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      },
+      "transformersJsV4": {
+        "version": "4.3.2",
+        "repo": "Xenova/all-MiniLM-L6-v2",
+        "dtype": "fp16",
+        "medianMs": 8.63,
+        "p95Ms": 12.735,
+        "loadMs": 5453.7,
+        "consoleErrors": []
+      },
+      "speedup": 3.555,
+      "parity": {
+        "metric": "minCosine",
+        "minCosine": 0.7862715430276972,
+        "meanCosine": 0.9974652498588509,
+        "cases": 100
+      }
+    },
+    {
+      "id": "granite",
+      "label": "granite-embedding-small-english-r2",
+      "family": "ModernBERT",
+      "task": "feature-extraction",
+      "compareLabel": "fp16 vs fp16",
+      "load1m": 6.33,
+      "kleinhirn": {
+        "precision": "f16",
+        "medianMs": 3.845,
+        "p95Ms": 6.75,
+        "loadMs": 817.6,
+        "consoleErrors": []
+      },
+      "transformersJsV4": {
+        "version": "4.3.2",
+        "repo": "onnx-community/granite-embedding-small-english-r2-ONNX",
+        "dtype": "fp16",
+        "medianMs": 12.885,
+        "p95Ms": 18.265,
+        "loadMs": 10489.9,
+        "consoleErrors": []
+      },
+      "speedup": 3.351,
+      "parity": {
+        "metric": "minCosine",
+        "minCosine": 0.9999639612834936,
+        "meanCosine": 0.999981619005485,
+        "cases": 100
+      }
+    },
+    {
+      "id": "roberta",
+      "label": "twitter-roberta-base-sentiment-latest",
+      "family": "RoBERTa",
+      "task": "text-classification",
+      "compareLabel": "fp16 vs fp16",
+      "load1m": 5.82,
+      "kleinhirn": {
+        "precision": "f16",
+        "medianMs": 6.29,
+        "p95Ms": 16.405,
+        "loadMs": 1658.4,
+        "consoleErrors": []
+      },
+      "transformersJsV4": {
+        "version": "4.3.2",
+        "repo": "Xenova/twitter-roberta-base-sentiment-latest",
+        "dtype": "fp16",
+        "medianMs": 22.792,
+        "p95Ms": 37.94,
+        "loadMs": 22423.3,
+        "consoleErrors": []
+      },
+      "speedup": 3.624,
+      "parity": {
+        "metric": "argmaxAgreement",
+        "agree": 100,
+        "cases": 100,
+        "rate": 1
+      }
+    },
+    {
+      "id": "deberta-f32",
+      "label": "deberta-v3-base-prompt-injection-v2",
+      "family": "DeBERTa-v3",
+      "task": "text-classification",
+      "compareLabel": "fp32 vs fp32 (f16 kh recorded)",
+      "load1m": 5.02,
+      "kleinhirn": {
+        "precision": "f32",
+        "medianMs": 9.263,
+        "p95Ms": 22.345,
+        "loadMs": 3242.5,
+        "consoleErrors": []
+      },
+      "transformersJsV4": {
+        "version": "4.3.2",
+        "repo": "protectai/deberta-v3-base-prompt-injection-v2",
+        "dtype": "fp32",
+        "medianMs": 36.553,
+        "p95Ms": 61.375,
+        "loadMs": 72362.2,
+        "consoleErrors": []
+      },
+      "speedup": 3.946,
+      "parity": {
+        "metric": "argmaxAgreement",
+        "agree": 100,
+        "cases": 100,
+        "rate": 1
+      },
+      "kleinhirnExtra": {
+        "precision": "f16",
+        "medianMs": 6.807,
+        "p95Ms": 14.565,
+        "loadMs": 1380.6,
+        "speedupVsTjs": 5.369,
+        "parity": {
+          "metric": "argmaxAgreement",
+          "agree": 100,
+          "cases": 100,
+          "rate": 1
+        }
+      }
+    }
+  ]
+}

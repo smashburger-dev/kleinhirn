@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 368" width="1040" height="368" role="img" aria-label="kleinhirn v2 vs Transformers.js v4 end-to-end WebGPU latency">
+  <defs>
+    <style>text { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+    <linearGradient id="bgt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#040606"/>
+      <stop offset="55%" stop-color="#070B09"/>
+      <stop offset="100%" stop-color="#040507"/>
+    </linearGradient>
+    <pattern id="scant" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#4DFF88" opacity="0.025"/>
+    </pattern>
+  </defs>
+  <rect width="1040" height="368" rx="14" fill="url(#bgt)"/>
+  <rect width="1040" height="368" rx="14" fill="url(#scant)"/>
+  <text x="36" y="39" fill="#00F0FF" font-size="19" font-weight="700" opacity="0.35" letter-spacing="0.04em" transform="translate(-1.1,0.5)">END-TO-END // VS TRANSFORMERS.JS V4</text>
+  <text x="36" y="39" fill="#FF3B6B" font-size="19" font-weight="700" opacity="0.28" letter-spacing="0.04em" transform="translate(1.1,-0.5)">END-TO-END // VS TRANSFORMERS.JS V4</text>
+  <text x="36" y="39" fill="none" stroke="#F4F8F5" stroke-width="1.05" font-size="19" font-weight="700" letter-spacing="0.04em">END-TO-END // VS TRANSFORMERS.JS V4</text>
+  <text x="36" y="59" fill="#7D9186" font-size="11">M1 Pro · Chromium 151 WebGPU · tokenization + inference + pooling/softmax · 100 real texts · Dec 2026</text>
+  <rect x="752" y="29" width="12" height="8" rx="2" fill="#4DFF88"/>
+  <text x="770" y="37" fill="#E6EFE9" font-size="10.5">kleinhirn v2</text>
+  <rect x="866" y="29" width="12" height="8" rx="2" fill="#2A3338"/>
+  <rect x="876.5" y="29" width="1.5" height="8" fill="#FF3B6B"/>
+  <text x="884" y="37" fill="#9AA8B0" font-size="10.5">Transformers.js 4.3.2</text>
+
+  <rect x="36" y="76" width="640" height="244" rx="10" fill="#090D0B" stroke="#16231C" stroke-width="1"/>
+  <line x1="52" y1="76" x2="660" y2="76" stroke="#4DFF88" stroke-width="1.2" opacity="0.65"/>
+  <line x1="56" y1="77.2" x2="656" y2="77.2" stroke="#00F0FF" stroke-width="0.6" opacity="0.45"/>
+  <text x="56" y="106" fill="#F2F7F4" font-size="13.5" font-weight="600" letter-spacing="0.04em">WebGPU end-to-end latency</text>
+  <text x="56" y="123" fill="#7D9186" font-size="10">Same precision per row · lower is better · median ms</text>
+  <rect x="572" y="90" width="84" height="24" rx="5" fill="#0F291A" stroke="#4DFF88" stroke-opacity="0.7" stroke-width="0.9"/>
+  <text x="614" y="106" fill="#4DFF88" font-size="11.5" font-weight="700" text-anchor="middle">3.61x avg</text>
+  <text x="56" y="152" fill="#E6EFE9" font-size="11.5" font-weight="500">all-MiniLM-L6-v2</text><text x="56" y="166" fill="#5F7368" font-size="9.5">BERT · fp16 vs fp16</text><rect x="214" y="144" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="157" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="157" width="60.0" height="9" rx="2" fill="#2A3338"/><rect x="272.5" y="157" width="1.5" height="9" fill="#FF3B6B" opacity="0.88"/><rect x="214" y="144.8" width="16.9" height="9" rx="2" fill="#00F0FF" opacity="0.34"/><rect x="214" y="144" width="16.9" height="9" rx="2" fill="#4DFF88"/><text x="598" y="152" fill="#4DFF88" font-size="10.2" font-weight="700" text-anchor="end">2.43 ms</text><text x="598" y="165" fill="#85949C" font-size="9.5" text-anchor="end">8.63 ms</text><rect x="612" y="146" width="46" height="19" rx="4" fill="#0D2216" stroke="#4DFF88" stroke-opacity="0.4" stroke-width="0.7"/><text x="635" y="159" fill="#D6FFE4" font-size="10" font-weight="700" text-anchor="middle">3.56x</text><line x1="56" y1="176" x2="656" y2="176" stroke="#141E19" stroke-width="0.8"/><text x="56" y="196" fill="#E6EFE9" font-size="11.5" font-weight="500">granite-small-r2</text><text x="56" y="210" fill="#5F7368" font-size="9.5">ModernBERT · fp16 vs fp16</text><rect x="214" y="188" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="201" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="201" width="89.6" height="9" rx="2" fill="#2A3338"/><rect x="302.1" y="201" width="1.5" height="9" fill="#FF3B6B" opacity="0.88"/><rect x="214" y="188.8" width="26.7" height="9" rx="2" fill="#00F0FF" opacity="0.34"/><rect x="214" y="188" width="26.7" height="9" rx="2" fill="#4DFF88"/><text x="598" y="196" fill="#4DFF88" font-size="10.2" font-weight="700" text-anchor="end">3.85 ms</text><text x="598" y="209" fill="#85949C" font-size="9.5" text-anchor="end">12.88 ms</text><rect x="612" y="190" width="46" height="19" rx="4" fill="#0D2216" stroke="#4DFF88" stroke-opacity="0.4" stroke-width="0.7"/><text x="635" y="203" fill="#D6FFE4" font-size="10" font-weight="700" text-anchor="middle">3.35x</text><line x1="56" y1="220" x2="656" y2="220" stroke="#141E19" stroke-width="0.8"/><text x="56" y="240" fill="#E6EFE9" font-size="11.5" font-weight="500">twitter-roberta</text><text x="56" y="254" fill="#5F7368" font-size="9.5">RoBERTa · fp16 vs fp16</text><rect x="214" y="232" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="245" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="245" width="158.4" height="9" rx="2" fill="#2A3338"/><rect x="370.9" y="245" width="1.5" height="9" fill="#FF3B6B" opacity="0.88"/><rect x="214" y="232.8" width="43.7" height="9" rx="2" fill="#00F0FF" opacity="0.34"/><rect x="214" y="232" width="43.7" height="9" rx="2" fill="#4DFF88"/><text x="598" y="240" fill="#4DFF88" font-size="10.2" font-weight="700" text-anchor="end">6.29 ms</text><text x="598" y="253" fill="#85949C" font-size="9.5" text-anchor="end">22.79 ms</text><rect x="612" y="234" width="46" height="19" rx="4" fill="#0D2216" stroke="#4DFF88" stroke-opacity="0.4" stroke-width="0.7"/><text x="635" y="247" fill="#D6FFE4" font-size="10" font-weight="700" text-anchor="middle">3.62x</text><line x1="56" y1="264" x2="656" y2="264" stroke="#141E19" stroke-width="0.8"/><text x="56" y="284" fill="#E6EFE9" font-size="11.5" font-weight="500">deberta-v3-base</text><text x="56" y="298" fill="#5F7368" font-size="9.5">DeBERTa-v3 · fp32 vs fp32</text><rect x="214" y="276" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="289" width="278" height="9" rx="2" fill="#121A16"/><rect x="214" y="289" width="254.0" height="9" rx="2" fill="#2A3338"/><rect x="466.5" y="289" width="1.5" height="9" fill="#FF3B6B" opacity="0.88"/><rect x="214" y="276.8" width="64.4" height="9" rx="2" fill="#00F0FF" opacity="0.34"/><rect x="214" y="276" width="64.4" height="9" rx="2" fill="#4DFF88"/><text x="598" y="284" fill="#4DFF88" font-size="10.2" font-weight="700" text-anchor="end">9.26 ms</text><text x="598" y="297" fill="#85949C" font-size="9.5" text-anchor="end">36.55 ms</text><rect x="612" y="278" width="46" height="19" rx="4" fill="#0D2216" stroke="#4DFF88" stroke-opacity="0.4" stroke-width="0.7"/><text x="635" y="291" fill="#D6FFE4" font-size="10" font-weight="700" text-anchor="middle">3.95x</text>
+
+  <rect x="700" y="76" width="304" height="244" rx="10" fill="#090D0B" stroke="#16231C" stroke-width="1"/>
+  <line x1="716" y1="76" x2="988" y2="76" stroke="#00F0FF" stroke-width="1.2" opacity="0.65"/>
+  <text x="720" y="106" fill="#F2F7F4" font-size="13.5" font-weight="600" letter-spacing="0.04em">Head-to-head summary</text>
+  <text x="720" y="123" fill="#7D9186" font-size="10">Browser runtime before weights</text>
+
+  <text x="720" y="158" fill="#4DFF88" font-size="26" font-weight="700">3.61x</text>
+  <text x="720" y="175" fill="#9EB0A6" font-size="10">faster end-to-end (geomean)</text>
+
+  <text x="720" y="216" fill="#00F0FF" font-size="26" font-weight="700">208x</text>
+  <text x="720" y="233" fill="#9EB0A6" font-size="10">smaller runtime: 32.8 KB vs 6.82 MB gz</text>
+
+  <line x1="720" y1="252" x2="984" y2="252" stroke="#1A2620" stroke-width="1"/>
+  <text x="720" y="274" fill="#D6FFE4" font-size="10.2" font-weight="600">DeBERTa-v3 f16 vs tjs4 fp32:</text>
+  <text x="720" y="291" fill="#4DFF88" font-size="11" font-weight="700">6.81 ms vs 36.55 ms (5.37x, 100/100)</text>
+
+  <text x="36" y="346" fill="#5D7066" font-size="10">Source: bench/results/v2-tjs4-head2head.json · Transformers.js v4 bundles onnxruntime-web 1.31.0-dev</text>
+  <text x="1004" y="346" fill="#4DFF88" font-size="10" text-anchor="end" opacity="0.8">kleinhirn v2.0.0</text>
+</svg>

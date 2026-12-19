@@ -21,14 +21,33 @@
 <p align="center"><sub>Engine v2.0.0. Custom WGSL kernels on WebGPU, AssemblyScript WASM-SIMD fallback on CPU.</sub></p>
 
 > [!IMPORTANT]
-> **Fresh December 2026 benchmark vs ONNX Runtime Web 1.31.1 (`v2ort131`):**
-> On six base encoder families in Chromium on an M1 Pro, kleinhirn v2 wins **36 of 36 cells**: **3.08x faster** on average in WebGPU f16 on real texts (**14% to 32%** of ORT's peak memory), **4.02x faster** in WASM-SIMD, and **4.0x to 10.4x smaller** f16 numerical error.
+> **December 2026 benchmarks vs Transformers.js v4 (`4.3.2`) and ONNX Runtime Web `1.31.1`:**
+> End-to-end on WebGPU (including tokenization and pooling/softmax), kleinhirn v2 runs **3.61x faster** than Transformers.js v4 (which bundles `onnxruntime-web 1.31.0-dev`) with a **208x smaller** runtime (32.8 KB vs 6.82 MB gzip). Against tuned ONNX Runtime Web `1.31.1` across six encoder families (`v2ort131`), kleinhirn wins **36 of 36 cells**: **3.08x faster** in WebGPU f16 on real texts (**14% to 32%** peak memory), **4.02x faster** in WASM-SIMD, and **4.0x to 10.4x smaller** f16 error.
 
 kleinhirn runs text encoders and small decision models directly in the browser: classification, zero-shot NLI, sentence embeddings, named entities, and reranking. It loads Hugging Face checkpoints straight from `config.json` and `safetensors` with no ONNX export step, covering BERT (with ELECTRA and MiniLM), RoBERTa, XLM-R, DistilBERT, DeBERTa-v2/v3, ModernBERT, NeoBERT, and EuroBERT, plus GLiNER2.5 and Julia 1.
 
 The text stays on the device, there is no inference server to run, and cached models work offline. Where WebGPU is missing, the same model plan runs on a hand-written AssemblyScript WASM-SIMD executor using up to 8 threads.
 
 By [Noa Katana](https://noakatana.com/work/kleinhirn/), creative technologist in Munich.
+
+## End-to-end vs Transformers.js v4
+
+Transformers.js v4 (`4.3.2`) bundles `onnxruntime-web 1.31.0-dev` under the hood, making it the primary browser rival developers actually install. The chart below measures full end-to-end WebGPU calls (`embed` / `classify`, including tokenization and pooling/softmax) on 100 evenly spaced real texts from `tests/corpus/texts1000.json`, alternating engine order in fresh Playwright-Chromium 151 contexts (`tools/v2_tjs4_bench.mjs`, `bench/results/v2-tjs4-head2head.json`, 15 warmup calls, start load 5.0 to 7.0).
+
+<p align="center">
+  <img src="assets/bench-tjs4.svg" alt="End-to-end WebGPU latency comparison between kleinhirn v2 and Transformers.js v4 across four models" width="100%">
+</p>
+
+| Model | Precision | kleinhirn / tjs4 (ms) | p95 (ms) | Load (ms) | Speedup | Parity |
+|---|---|---:|---:|---:|---:|---|
+| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (BERT) | fp16 vs fp16 | **2.43** / 8.63 | 4.54 / 12.74 | 156 / 5,454 | **3.56x** | mean cos 0.9975* |
+| [granite-embedding-small-english-r2](https://huggingface.co/ibm-granite/granite-embedding-small-english-r2) (ModernBERT) | fp16 vs fp16 | **3.85** / 12.88 | 6.75 / 18.26 | 818 / 10,490 | **3.35x** | min cos 0.99996 |
+| [twitter-roberta-base-sentiment](https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest) (RoBERTa) | fp16 vs fp16 | **6.29** / 22.79 | 16.40 / 37.94 | 1,658 / 22,423 | **3.62x** | 100/100 argmax |
+| [deberta-v3-base-prompt-injection-v2](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2) (DeBERTa-v3) | fp32 vs fp32 | **9.26** / 36.55 | 22.34 / 61.38 | 3,242 / 72,362 | **3.95x** | 100/100 argmax |
+
+Same-precision geometric mean: **3.61x faster**. In half precision on DeBERTa-v3-base (ProtectAI only publishes an fp32 ONNX graph), kleinhirn f16 runs **6.81 ms** (p95 14.57 ms, **5.37x faster** than tjs4 fp32) with **100/100** argmax agreement. Browser runtime before weights (gzip -9): **32.8 KB** (`17.9 KB` core + `14.9 KB` WebGPU backend) vs **6.82 MB** (`transformers.min.js` + `ort-wasm-simd-threaded.jsep.{mjs,wasm}`), **208x smaller**.
+
+*On `all-MiniLM-L6-v2`, kleinhirn obeys `sentence_bert_config.json` (`maxLength: 256`), whereas `Xenova/all-MiniLM-L6-v2` sets `model_max_length: 512`. On the longest sampled text (1,178 chars), truncation differs (`minCosine: 0.786`, `meanCosine: 0.9975`).
 
 ## Benchmarks vs ONNX Runtime Web 1.31.1
 
@@ -106,6 +125,19 @@ xychart-beta
 | Portable `q4-g32` (`src/convert/q4.ts`, `src/kernels/q4.ts`) | Asymmetric 4-bit weights per 32-element group (5.0 bits/weight) using `unpack2x16float` in WebGPU and WASM SIMD (`GEMM_PQ4`). | **-68.75%** GPU weights vs f16; granite ModernBERT encoder drops from 56.64 to **17.71 MB** (0.313x). Lazy chunk is 961 B gzip. |
 | Adaptive `subgroup_matrix` + autotuner (`mm_sgm.ts`, `autotune.ts`) | Reads `adapter.info.subgroupMatrixConfigs` at runtime (`f16 -> f32` preferred on NVIDIA/AMD/Intel, `f32 -> f32` on Apple Silicon). Direct-load v2 uses `col_major = true` with zero barriers in K. | v2 runs **2.02x faster** than v1 on `512x3072x1024` (1,899.7 us, 1.70 TFLOPS). Autotuner keeps `mmtile` on M1 Pro where it leads by 3%. |
 | New architectures & Decision Mode (`hf.ts`, `names.ts`) | Adds NeoBERT, EuroBERT, `RMSNorm`, `SwiGLU`, GQA, `headDim` up to 128, causal masking, per-head QK-Norm, `pool MODE=2`, and sparse `lm_head` (`decide` / `decideIds`). | Checked for generality on `Qwen/Qwen3-0.6B` with `MINIMUM_LIMITS` (3/3 PyTorch fp32 parity in f16 and q4-g32, -68.5% activation VRAM with `flash2`). |
+
+### What v2 unlocks over v1
+
+On short BERT-family WebGPU f16 calls, v1 (October 2026) was already near the M1 Pro ceiling (1.01x geomean on `real`, 1.19x on ModernBERT L512). v2 pulls ahead where workloads get heavier or memory-bound:
+
+| Metric | v1 (Oct 2026) | v2 (Dec 2026) | Change |
+|---|---:|---:|---:|
+| ModernBERT L1024 W64 attention | 2,818.0 us | **458.8 us** (`flash2`) | **6.14x faster**, 0 MiB scores |
+| Activation VRAM (L512 f16, 6 encoders) | baseline | static arena compiler | **-11.1% to -33.8%** |
+| GPU encoder weights (granite ModernBERT) | 56.64 MB (f16) | **17.71 MB** (`q4-g32`) | **-68.8%** |
+| Small-M GEMV (`1x1024x3072`) | `mmtile8` | `mmvec` + `subgroupAdd` | **6.80x** f16, **11.59x** q8 |
+| WASM-SIMD L512 (6 encoders, geomean) | Oct R8 pass | Dec v2 pass | **1.27x faster** (1.14x at L128) |
+| Architectures | 6 encoder families | + NeoBERT, EuroBERT, GQA, RMSNorm, SwiGLU | Decision Mode enabled |
 
 ## What broke on the way
 
