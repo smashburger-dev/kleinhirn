@@ -1,14 +1,16 @@
 # kleinhirn K1/K2 converter environment (uv venv, Python 3.12)
 # Install: uv pip install --python .venv/bin/python -r convert/requirements.txt
 torch==2.14.0
-gliner2==2.0.0          # released 2026-08-24
-transformers==5.10.4    # patched checkpoint loader and save_pretrained path handling
-tokenizers==0.22.2      # compatible with transformers 5.10.4
+gliner2==2.2.2
+transformers==5.27.1    # patched serve model-pin bypass (GHSA-p9cj-vqc4-6qf6)
+tokenizers==0.23.3      # compatible with transformers 5.27.1 and huggingface_hub 2.x
 safetensors==0.8.0
-peft==0.19.1            # needed by gliner2.training.trainer (ExtractorCollator)
+peft==0.22.0            # needed by gliner2.training.trainer (ExtractorCollator)
 numpy==2.5.3
 onnx==1.22.0
 onnxruntime==1.29.0
 onnxconverter-common==1.16.0
-huggingface_hub==1.33.0 # transformers 5.10.4 requires >=1.5,<2.0
+huggingface_hub==2.8.0  # transformers 5.27.1 requires >=2.4.0,<3.0
 scipy==1.18.1           # erf for exact GELU in manifest_forward
+filelock==4.7.0         # patched lock-file vulnerabilities
+certifi==2026.11.20     # patched emSign root CA advisory

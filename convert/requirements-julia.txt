@@ -3,11 +3,13 @@
 # environment separate for its Julia-1 dataset and tokenizer tooling.
 # Install: uv venv .venv-julia && uv pip install --python .venv-julia/bin/python -r convert/requirements-julia.txt
 torch==2.14.0
-transformers==5.10.4
-tokenizers==0.22.2
-huggingface_hub==1.33.0
+transformers==5.27.1
+tokenizers==0.23.3
+huggingface_hub==2.8.0
 safetensors==0.8.0
 numpy==2.5.3
 scipy==1.18.1
-datasets==5.0.1     # tools/fetch_datasets.py
+datasets==5.2.0     # tools/fetch_datasets.py
 pyarrow==25.0.1
+filelock==4.7.0
+certifi==2026.11.20
